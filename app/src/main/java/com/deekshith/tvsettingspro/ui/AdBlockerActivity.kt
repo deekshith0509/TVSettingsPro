@@ -92,8 +92,9 @@ class AdBlockerActivity : Activity() {
             tvVpnDns.text = "DNS: $name ($dns)"
             // Restart VPN if running to pick up new DNS
             if (AdBlockVpnService.isRunning.get()) {
-                stopService(Intent(this, AdBlockVpnService::class.java))
-                startVpn()
+                startService(Intent(this, AdBlockVpnService::class.java)
+                    .setAction(AdBlockVpnService.ACTION_STOP))
+                btnVpnToggle.postDelayed({ startVpn() }, 600)
             }
         }
         btn.setOnClickListener { action() }
@@ -106,9 +107,11 @@ class AdBlockerActivity : Activity() {
 
     private fun toggleVpn() {
         if (AdBlockVpnService.isRunning.get()) {
-            stopService(Intent(this, AdBlockVpnService::class.java)
+            // Must send ACTION_STOP via startService so onStartCommand receives it.
+            // stopService() sends no intent and is ignored by our service logic.
+            startService(Intent(this, AdBlockVpnService::class.java)
                 .setAction(AdBlockVpnService.ACTION_STOP))
-            updateVpnStatus()
+            btnVpnToggle.postDelayed({ updateVpnStatus() }, 500)
         } else {
             startVpn()
         }

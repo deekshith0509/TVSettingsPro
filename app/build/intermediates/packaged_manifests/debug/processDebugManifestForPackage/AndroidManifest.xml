@@ -30,6 +30,7 @@
 
     <!-- ADB/debug -->
     <uses-permission android:name="android.permission.SET_DEBUG_APP" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature
         android:name="android.hardware.touchscreen"
@@ -58,30 +59,30 @@
         </activity>
         <activity
             android:name="com.deekshith.tvsettingspro.ui.WifiActivity"
-            android:exported="false" />
+            android:exported="true" />
         <activity
             android:name="com.deekshith.tvsettingspro.ui.DisplaySoundActivity"
-            android:exported="false" />
+            android:exported="true" />
         <activity
             android:name="com.deekshith.tvsettingspro.ui.AppManagerActivity"
-            android:exported="false" />
+            android:exported="true" />
         <activity
             android:name="com.deekshith.tvsettingspro.ui.SystemInfoActivity"
-            android:exported="false" />
+            android:exported="true" />
         <activity
             android:name="com.deekshith.tvsettingspro.ui.NetworkTestActivity"
-            android:exported="false" />
+            android:exported="true" />
         <activity
             android:name="com.deekshith.tvsettingspro.ui.TerminalActivity"
-            android:exported="false" />
+            android:exported="true" />
         <activity
             android:name="com.deekshith.tvsettingspro.ui.DeveloperToolsActivity"
-            android:exported="false" />
+            android:exported="true" />
         <activity
             android:name="com.deekshith.tvsettingspro.ui.AdBlockerActivity"
-            android:exported="false" />
+            android:exported="true" />
 
-        <!-- VPN Service - BIND_VPN_SERVICE permission is what makes it a real VPN -->
+        <!-- VPN Service - requires BIND_VPN_SERVICE (Android framework mandate) -->
         <service
             android:name="com.deekshith.tvsettingspro.service.AdBlockVpnService"
             android:exported="false"
@@ -90,6 +91,28 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
+
+        <!--
+             Exported receiver: ADB uses this to start/stop VPN without needing
+             BIND_VPN_SERVICE (intra-app startService bypasses the permission)
+        -->
+        <receiver
+            android:name="com.deekshith.tvsettingspro.service.VpnControlReceiver"
+            android:exported="true" >
+            <intent-filter>
+                <action android:name="com.deekshith.tvsettingspro.VPN_START" />
+                <action android:name="com.deekshith.tvsettingspro.VPN_STOP" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Boot receiver to auto-start VPN after reboot -->
+        <receiver
+            android:name="com.deekshith.tvsettingspro.service.BootReceiver"
+            android:exported="true" >
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

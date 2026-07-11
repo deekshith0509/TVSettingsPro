@@ -105,18 +105,18 @@ class AdBlockVpnService : VpnService() {
         try {
             val builder = Builder()
             builder.setSession("TV Ad Blocker")
-            // Minimal local network - only route DNS through VPN
+            // VPN interface address
             builder.addAddress("10.0.0.1", 32)
-            // Route ALL traffic through VPN - this allows DNS interception for all apps
-            // We add a default route so all traffic goes through tun0
-            builder.addRoute("0.0.0.0", 0)
-            // DNS server on our local virtual address - all DNS queries come to us
+            // DNS-ONLY routing: only route the virtual 10.0.0.0/8 subnet through tun0.
+            // The system DNS is set to 10.0.0.2, so DNS queries go through tun0.
+            // All other traffic (TCP, ICMP, HTTP/S) continues through wlan0 normally.
+            // This is how Blokada/DNS66 work - no internet breakage.
+            builder.addRoute("10.0.0.0", 8)
+            // Virtual DNS server - all apps send DNS queries here
             builder.addDnsServer("10.0.0.2")
-            // Do NOT call addAllowedApplication - that restricts to one app.
-            // No allowed/disallowed = ALL apps route through VPN.
-            // We allow our own app to bypass so upstream DNS queries work.
+            // Exclude our own app so upstream DNS queries bypass tun0 (no loop)
             builder.addDisallowedApplication(packageName)
-            // Set MTU to avoid ConnectivityService warning
+            // Set MTU
             builder.setMtu(1500)
             builder.setBlocking(false)
 

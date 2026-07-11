@@ -24,6 +24,7 @@
 
     <!-- ADB/debug -->
     <uses-permission android:name="android.permission.SET_DEBUG_APP" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -45,16 +46,16 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".ui.WifiActivity" android:exported="false" />
-        <activity android:name=".ui.DisplaySoundActivity" android:exported="false" />
-        <activity android:name=".ui.AppManagerActivity" android:exported="false" />
-        <activity android:name=".ui.SystemInfoActivity" android:exported="false" />
-        <activity android:name=".ui.NetworkTestActivity" android:exported="false" />
-        <activity android:name=".ui.TerminalActivity" android:exported="false" />
-        <activity android:name=".ui.DeveloperToolsActivity" android:exported="false" />
-        <activity android:name=".ui.AdBlockerActivity" android:exported="false" />
+        <activity android:name=".ui.WifiActivity" android:exported="true" />
+        <activity android:name=".ui.DisplaySoundActivity" android:exported="true" />
+        <activity android:name=".ui.AppManagerActivity" android:exported="true" />
+        <activity android:name=".ui.SystemInfoActivity" android:exported="true" />
+        <activity android:name=".ui.NetworkTestActivity" android:exported="true" />
+        <activity android:name=".ui.TerminalActivity" android:exported="true" />
+        <activity android:name=".ui.DeveloperToolsActivity" android:exported="true" />
+        <activity android:name=".ui.AdBlockerActivity" android:exported="true" />
 
-        <!-- VPN Service - BIND_VPN_SERVICE permission is what makes it a real VPN -->
+        <!-- VPN Service - requires BIND_VPN_SERVICE (Android framework mandate) -->
         <service
             android:name=".service.AdBlockVpnService"
             android:exported="false"
@@ -63,6 +64,26 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
+
+        <!-- Exported receiver: ADB uses this to start/stop VPN without needing
+             BIND_VPN_SERVICE (intra-app startService bypasses the permission) -->
+        <receiver
+            android:name=".service.VpnControlReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.deekshith.tvsettingspro.VPN_START" />
+                <action android:name="com.deekshith.tvsettingspro.VPN_STOP" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Boot receiver to auto-start VPN after reboot -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 </manifest>

@@ -84,14 +84,16 @@
                 </LinearLayout>
                 <TextView
                     android:id="@+id/btn_vpn_toggle"
-                    android:layout_width="100dp"
-                    android:layout_height="48dp"
+                    android:layout_width="120dp"
+                    android:layout_height="52dp"
                     android:text="OFF"
                     android:textColor="@color/text_primary"
-                    android:textSize="16sp"
+                    android:textSize="18sp"
                     android:textStyle="bold"
                     android:gravity="center"
                     android:focusable="true"
+                    android:focusableInTouchMode="true"
+                    android:nextFocusDown="@+id/btn_dns_adguard"
                     android:background="@drawable/btn_selector"/>
             </LinearLayout>
 
