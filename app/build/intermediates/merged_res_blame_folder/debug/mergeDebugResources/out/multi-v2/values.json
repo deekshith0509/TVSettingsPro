@@ -6,45 +6,42 @@
                 {
                     "source": "/home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/res/values/strings.xml",
                     "from": {
-                        "startLines": "-1,-1,-1,-1,-1,-1,-1,-1,-1",
-                        "startColumns": "-1,-1,-1,-1,-1,-1,-1,-1,-1",
-                        "startOffsets": "-1,-1,-1,-1,-1,-1,-1,-1,-1"
+                        "startLines": "2,11,6,10,5,8,7,9,4",
+                        "startColumns": "4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,496,240,443,178,337,283,392,134",
+                        "endColumns": "48,54,42,52,61,54,53,50,43",
+                        "endOffsets": "99,546,278,491,235,387,332,438,173"
                     },
                     "to": {
                         "startLines": "13,14,15,16,17,18,19,20,21",
                         "startColumns": "4,4,4,4,4,4,4,4,4",
-                        "startOffsets": "579,629,674,727,781,843,897,949,995",
-                        "endColumns": "49,44,52,53,61,53,51,45,38",
-                        "endOffsets": "624,669,722,776,838,892,944,990,1029"
+                        "startOffsets": "579,628,683,726,779,841,896,950,1001",
+                        "endColumns": "48,54,42,52,61,54,53,50,43",
+                        "endOffsets": "623,678,721,774,836,891,945,996,1040"
                     }
                 },
                 {
                     "source": "/home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/res/values/themes.xml",
                     "from": {
-                        "startLines": "2,14",
-                        "startColumns": "4,4",
-                        "startOffsets": "55,749",
-                        "endLines": "11,16",
-                        "endColumns": "12,12",
-                        "endOffsets": "693,879"
+                        "startLines": "-1,-1",
+                        "startColumns": "-1,-1",
+                        "startOffsets": "-1,-1"
                     },
                     "to": {
                         "startLines": "22,32",
                         "startColumns": "4,4",
-                        "startOffsets": "1034,1677",
+                        "startOffsets": "1045,1688",
                         "endLines": "31,34",
                         "endColumns": "12,12",
-                        "endOffsets": "1672,1807"
+                        "endOffsets": "1683,1818"
                     }
                 },
                 {
                     "source": "/home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/res/values/colors.xml",
                     "from": {
-                        "startLines": "5,-1,-1,8,3,4,2,11,12,-1,10",
-                        "startColumns": "4,-1,-1,4,4,4,4,4,4,-1,4",
-                        "startOffsets": "195,-1,-1,337,99,143,55,484,528,-1,433",
-                        "endColumns": "42,-1,-1,46,43,51,43,43,50,-1,50",
-                        "endOffsets": "233,-1,-1,379,138,190,94,523,574,-1,479"
+                        "startLines": "-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1",
+                        "startColumns": "-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1",
+                        "startOffsets": "-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1"
                     },
                     "to": {
                         "startLines": "2,3,4,5,6,7,8,9,10,11,12",

@@ -2,72 +2,106 @@ package com.deekshith.tvsettingspro
 
 import android.app.Activity
 import android.content.Intent
+import android.os.Bundle
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.GridView
+import android.widget.ListView
 import android.widget.TextView
-import android.os.Bundle
 import com.deekshith.tvsettingspro.service.AdBlockVpnService
 import com.deekshith.tvsettingspro.ui.*
 
 class MainActivity : Activity() {
 
-    private data class Tile(val icon: String, val label: String, val cls: Class<*>)
+    private data class Tile(
+        val letter: String,
+        val color: Int,
+        val label: String,
+        val cls: Class<*>
+    )
 
     private val tiles = listOf(
-        Tile("📶", "Wi-Fi",         WifiActivity::class.java),
-        Tile("🖥", "Display\n& Sound", DisplaySoundActivity::class.java),
-        Tile("📦", "Apps",          AppManagerActivity::class.java),
-        Tile("ℹ", "System\nInfo",  SystemInfoActivity::class.java),
-        Tile("🌐", "Network\nTest", NetworkTestActivity::class.java),
-        Tile("⌨", "Terminal",      TerminalActivity::class.java),
-        Tile("🔧", "Dev\nTools",    DeveloperToolsActivity::class.java),
-        Tile("🛡", "Ad\nBlocker",   AdBlockerActivity::class.java)
+        Tile("W",  0xFF1565C0.toInt(), "Wi-Fi",          WifiActivity::class.java),
+        Tile("D",  0xFF6A1B9A.toInt(), "Display & Sound", DisplaySoundActivity::class.java),
+        Tile("A",  0xFF2E7D32.toInt(), "Apps",            AppManagerActivity::class.java),
+        Tile("SI", 0xFF00838F.toInt(), "System Info",     SystemInfoActivity::class.java),
+        Tile("NT", 0xFFE65100.toInt(), "Network Test",    NetworkTestActivity::class.java),
+        Tile(">_", 0xFF37474F.toInt(), "Terminal",        TerminalActivity::class.java),
+        Tile("DT", 0xFF4E342E.toInt(), "Dev Tools",       DeveloperToolsActivity::class.java),
+        Tile("AB", 0xFFB71C1C.toInt(), "Ad Blocker",      AdBlockerActivity::class.java)
     )
+
+    private lateinit var listView: ListView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val grid = findViewById<GridView>(R.id.grid_menu)
-        grid.adapter = TileAdapter()
-        grid.setOnItemClickListener { _, _, pos, _ ->
-            startActivity(Intent(this, tiles[pos].cls))
+        listView = findViewById(R.id.list_menu)
+        listView.adapter = MenuAdapter()
+
+        // Touch / click
+        listView.setOnItemClickListener { _, _, pos, _ ->
+            openTile(pos)
         }
-        grid.setOnKeyListener { _, k, e ->
-            if (e.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_CENTER) {
-                val pos = grid.selectedItemPosition
-                if (pos >= 0) startActivity(Intent(this, tiles[pos].cls))
-                true
-            } else false
+
+        // Focus first item after layout
+        listView.post {
+            listView.requestFocusFromTouch()
+            listView.setSelection(0)
+            listView.requestFocus()
         }
-        grid.post { grid.requestFocus(); grid.setSelection(0) }
+    }
+
+    // ── Primary D-pad handler — Activity.onKeyDown is the most reliable place
+    // for TV remotes. It fires before any View's onKeyListener.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                val pos = listView.selectedItemPosition
+                if (pos >= 0 && pos < tiles.size) {
+                    openTile(pos)
+                    return true
+                }
+            }
+            // Let DPAD_UP/DOWN fall through to ListView naturally
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onResume() {
         super.onResume()
         val wm = getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
         val ssid = wm.connectionInfo?.ssid?.trim('"') ?: "—"
-        val vpn  = if (AdBlockVpnService.isRunning.get()) " | Ad Blocker ON" else ""
+        val vpn  = if (AdBlockVpnService.isRunning.get()) "  |  Ad Blocker ON" else ""
         findViewById<TextView>(R.id.tv_subtitle).text = "WiFi: $ssid$vpn"
+        // Restore focus
+        listView.requestFocus()
     }
 
-    private class TileVH(val icon: TextView, val label: TextView)
+    private fun openTile(pos: Int) {
+        startActivity(Intent(this, tiles[pos].cls))
+    }
 
-    private inner class TileAdapter : BaseAdapter() {
+    private class MenuVH(val badge: TextView, val label: TextView)
+
+    private inner class MenuAdapter : BaseAdapter() {
         override fun getCount() = tiles.size
         override fun getItem(p: Int) = tiles[p]
         override fun getItemId(p: Int) = p.toLong()
 
         override fun getView(pos: Int, convert: View?, parent: ViewGroup): View {
-            val view = convert ?: LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_menu_tile, parent, false)
-                .also { it.tag = TileVH(it.findViewById(R.id.tv_icon), it.findViewById(R.id.tv_label)) }
+            val view = convert ?: LayoutInflater.from(this@MainActivity)
+                .inflate(R.layout.item_menu_row, parent, false)
+                .also { v -> v.tag = MenuVH(v.findViewById(R.id.tv_badge), v.findViewById(R.id.tv_label)) }
             val tile = tiles[pos]
-            (view.tag as TileVH).apply { icon.text = tile.icon; label.text = tile.label }
+            (view.tag as MenuVH).apply {
+                badge.text = tile.letter
+                badge.setBackgroundColor(tile.color)
+                label.text = tile.label
+            }
             return view
         }
     }

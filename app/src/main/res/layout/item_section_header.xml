@@ -12,4 +12,6 @@
     android:textColor="@color/accent"
     android:textStyle="bold"
     android:background="@color/bg_dark"
-    android:focusable="false"/>
+    android:focusable="false"
+    android:clickable="false"
+    android:descendantFocusability="blocksDescendants"/>

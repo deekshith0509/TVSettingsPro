@@ -11,15 +11,15 @@
     <color name="focused_border">#FF2196F3</color>
     <color name="text_primary">#FFFFFFFF</color>
     <color name="text_secondary">#FF9E9E9E</color>
-    <string name="ad_blocker">Ad Blocker</string>
-    <string name="app_manager">Apps</string>
-    <string name="app_name">TV Settings Pro</string>
-    <string name="developer_tools">Developer</string>
-    <string name="display_sound">Display &amp; Sound</string>
-    <string name="network_test">Network Test</string>
-    <string name="system_info">System Info</string>
-    <string name="terminal">Terminal</string>
-    <string name="wifi">Wi-Fi</string>
+    <string name="app_name">TV Settings</string>
+    <string name="tile_adblocker">Ad\nBlocker</string>
+    <string name="tile_apps">Apps</string>
+    <string name="tile_devtools">Dev\nTools</string>
+    <string name="tile_display">Display\n&amp; Sound</string>
+    <string name="tile_network">Network\nTest</string>
+    <string name="tile_sysinfo">System\nInfo</string>
+    <string name="tile_terminal">Terminal</string>
+    <string name="tile_wifi">Wi-Fi</string>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorPrimary">#FF111111</item>
         <item name="android:colorPrimaryDark">#FF111111</item>

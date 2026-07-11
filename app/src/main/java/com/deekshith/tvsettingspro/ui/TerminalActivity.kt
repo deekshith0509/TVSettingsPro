@@ -17,91 +17,130 @@ class TerminalActivity : Activity() {
 
     private lateinit var tvOutput: TextView
     private lateinit var scroll: ScrollView
+    private lateinit var quickBar: LinearLayout
     private val handler = Handler()
-    private val sb = StringBuilder()
+    private val sb = StringBuilder("$ ")
 
     private val quickCmds = listOf(
-        "ps" to "ps",
-        "top" to "top -n 1",
-        "df" to "df",
-        "ip addr" to "ip addr",
+        "ps"       to "ps",
+        "top"      to "top -n 1",
+        "df"       to "df",
+        "ip addr"  to "ip addr",
         "ip route" to "ip route show",
-        "wifi" to "dumpsys wifi | head -30",
-        "netstat" to "netstat -tuln",
-        "logcat" to "logcat -t 30 *:W",
-        "vpn log" to "logcat -d -t 50 AdBlockVpn:I *:S",
-        "uptime" to "uptime",
-        "getprop" to "getprop ro.build.version.release",
-        "meminfo" to "cat /proc/meminfo"
+        "wifi"     to "dumpsys wifi | head -20",
+        "netstat"  to "netstat -tuln",
+        "logcat"   to "logcat -t 30 *:W",
+        "vpn"      to "logcat -d -t 50 AdBlockVpn:I *:S",
+        "uptime"   to "uptime",
+        "meminfo"  to "cat /proc/meminfo | head -10"
     )
+
+    // Index of currently focused quick-cmd button
+    private var focusedCmd = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_terminal)
 
         tvOutput = findViewById(R.id.tv_output)
-        scroll = findViewById(R.id.scroll_output)
+        scroll   = findViewById(R.id.scroll_output)
+        quickBar = findViewById(R.id.ll_quick_cmds)
 
-        val btnBack = findViewById<TextView>(R.id.btn_back)
-        btnBack.setOnClickListener { finish() }
-        btnBack.setOnKeyListener { _, k, e ->
-            if (e.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_CENTER) { finish(); true } else false
-        }
-
-        val btnClear = findViewById<TextView>(R.id.btn_clear)
-        btnClear.setOnClickListener { sb.clear(); sb.append("$ "); tvOutput.text = sb }
-        btnClear.setOnKeyListener { _, k, e ->
-            if (e.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_CENTER) {
-                sb.clear(); sb.append("$ "); tvOutput.text = sb; true
-            } else false
-        }
-
-        // Build quick-command buttons
-        val ll = findViewById<LinearLayout>(R.id.ll_quick_cmds)
+        // Build quick command buttons — focusable=false, navigated by Activity
         val dp8 = (8 * resources.displayMetrics.density).toInt()
         val dp4 = (4 * resources.displayMetrics.density).toInt()
-
-        for ((label, cmd) in quickCmds) {
+        quickCmds.forEachIndexed { i, (label, _) ->
             val btn = TextView(this).apply {
                 text = label
-                textSize = 12f
+                textSize = 13f
                 setTextColor(0xFFFFFFFF.toInt())
                 setPadding(dp8 * 2, dp4, dp8 * 2, dp4)
                 setBackgroundResource(R.drawable.btn_selector)
-                isFocusable = true
-                val lp = LinearLayout.LayoutParams(
+                isFocusable = false   // Activity onKeyDown handles navigation
+                layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.MATCH_PARENT
                 ).also { it.setMargins(dp4, dp8, dp4, dp8) }
-                layoutParams = lp
+                tag = i
             }
-            btn.setOnClickListener { runCmd(cmd) }
-            btn.setOnKeyListener { _, k, e ->
-                if (e.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_CENTER) {
-                    runCmd(cmd); true
-                } else false
-            }
-            ll.addView(btn)
+            quickBar.addView(btn)
         }
 
-        // Focus first quick command button
-        ll.post { ll.getChildAt(0)?.requestFocus() }
+        highlightCmd(0)
+        tvOutput.text = sb
+
+        // Clear button
+        val btnClear = findViewById<TextView>(R.id.btn_clear)
+        btnClear.setOnClickListener { clearOutput() }
+
+        // Back button
+        val btnBack = findViewById<TextView>(R.id.btn_back)
+        btnBack.setOnClickListener { finish() }
+    }
+
+    // All remote D-pad input handled here
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        return when (keyCode) {
+            KeyEvent.KEYCODE_BACK -> { finish(); true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (focusedCmd > 0) highlightCmd(focusedCmd - 1)
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (focusedCmd < quickCmds.size - 1) highlightCmd(focusedCmd + 1)
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                runCmd(quickCmds[focusedCmd].second)
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                scroll.smoothScrollBy(0, -200)
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                scroll.smoothScrollBy(0, 200)
+                true
+            }
+            else -> super.onKeyDown(keyCode, event)
+        }
+    }
+
+    private fun highlightCmd(idx: Int) {
+        // Dim previous
+        (quickBar.getChildAt(focusedCmd) as? TextView)
+            ?.setBackgroundResource(R.drawable.btn_selector)
+        focusedCmd = idx
+        // Highlight current
+        (quickBar.getChildAt(focusedCmd) as? TextView)
+            ?.setBackgroundColor(0xFF1565C0.toInt())
+        // Scroll to keep it visible
+        quickBar.post {
+            val child = quickBar.getChildAt(focusedCmd) ?: return@post
+            val hsv = quickBar.parent as? android.widget.HorizontalScrollView ?: return@post
+            hsv.smoothScrollTo(child.left, 0)
+        }
+    }
+
+    private fun clearOutput() {
+        sb.clear(); sb.append("$ ")
+        tvOutput.text = sb
     }
 
     private fun runCmd(cmd: String) {
-        sb.append("\n$ $cmd\n")
+        sb.append("\n\$ $cmd\n")
         tvOutput.text = sb
-        Toast.makeText(this, "Running: $cmd", Toast.LENGTH_SHORT).show()
         Thread {
             val result = try {
                 val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
                 val out = BufferedReader(InputStreamReader(p.inputStream)).readText()
                 val err = BufferedReader(InputStreamReader(p.errorStream)).readText()
-                (if (out.isNotBlank()) out else "") + (if (err.isNotBlank()) "\nSTDERR: $err" else "")
+                (if (out.isNotBlank()) out.trim() else "") +
+                (if (err.isNotBlank()) "\n[stderr] ${err.trim()}" else "")
             } catch (e: Exception) { "ERROR: ${e.message}" }
             handler.post {
-                sb.append(result.trim())
-                sb.append("\n$ ")
+                sb.append(result)
+                sb.append("\n\$ ")
                 tvOutput.text = sb
                 scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
             }

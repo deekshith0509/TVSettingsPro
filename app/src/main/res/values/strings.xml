@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TV Settings Pro</string>
-    <string name="wifi">Wi-Fi</string>
-    <string name="display_sound">Display &amp; Sound</string>
-    <string name="app_manager">Apps</string>
-    <string name="system_info">System Info</string>
-    <string name="network_test">Network Test</string>
-    <string name="terminal">Terminal</string>
-    <string name="developer_tools">Developer</string>
-    <string name="ad_blocker">Ad Blocker</string>
+    <string name="app_name">TV Settings</string>
+    <!-- Menu tile labels -->
+    <string name="tile_wifi">Wi-Fi</string>
+    <string name="tile_display">Display\n&amp; Sound</string>
+    <string name="tile_apps">Apps</string>
+    <string name="tile_sysinfo">System\nInfo</string>
+    <string name="tile_network">Network\nTest</string>
+    <string name="tile_terminal">Terminal</string>
+    <string name="tile_devtools">Dev\nTools</string>
+    <string name="tile_adblocker">Ad\nBlocker</string>
 </resources>

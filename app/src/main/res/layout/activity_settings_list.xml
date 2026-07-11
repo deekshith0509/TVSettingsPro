@@ -3,11 +3,11 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_dark"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:descendantFocusability="afterDescendants">
 
     <!-- Toolbar -->
     <LinearLayout
-        android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:background="@color/bg_card"
@@ -15,18 +15,20 @@
         android:gravity="center_vertical"
         android:paddingStart="16dp"
         android:paddingEnd="16dp">
+
         <TextView
             android:id="@+id/btn_back"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:text="  ◀  "
-            android:textSize="18sp"
+            android:layout_width="80dp"
+            android:layout_height="44dp"
+            android:text="Back"
+            android:textSize="15sp"
             android:textColor="@color/text_primary"
             android:gravity="center"
             android:focusable="true"
-            android:background="@drawable/btn_selector"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"/>
+            android:focusableInTouchMode="false"
+            android:nextFocusDown="@+id/list_settings"
+            android:background="@drawable/btn_selector"/>
+
         <TextView
             android:id="@+id/tv_title"
             android:layout_width="0dp"
@@ -36,16 +38,17 @@
             android:textStyle="bold"
             android:textColor="@color/text_primary"
             android:paddingStart="16dp"/>
+
         <TextView
             android:id="@+id/tv_toolbar_info"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="@color/text_secondary"
+            android:textSize="13sp"
+            android:textColor="@color/accent"
             android:paddingEnd="8dp"/>
     </LinearLayout>
 
-    <!-- Full-height list -->
+    <!-- Settings list — full height, D-pad ready -->
     <ListView
         android:id="@+id/list_settings"
         android:layout_width="match_parent"
@@ -55,5 +58,8 @@
         android:dividerHeight="1dp"
         android:scrollbars="none"
         android:listSelector="@drawable/row_selector"
-        android:drawSelectorOnTop="false"/>
+        android:drawSelectorOnTop="false"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:nextFocusUp="@id/btn_back"/>
 </LinearLayout>

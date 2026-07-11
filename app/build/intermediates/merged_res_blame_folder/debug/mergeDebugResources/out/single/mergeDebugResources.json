@@ -1,7 +1,11 @@
 [
     {
-        "merged": "com.deekshith.tvsettingspro.app-debug-4:/drawable_row_selector.xml.flat",
-        "source": "com.deekshith.tvsettingspro.app-main-6:/drawable/row_selector.xml"
+        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/layout_item_setting_row.xml.flat",
+        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/item_setting_row.xml"
+    },
+    {
+        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/layout_activity_settings_list.xml.flat",
+        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/activity_settings_list.xml"
     },
     {
         "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/layout_activity_ad_blocker.xml.flat",
@@ -16,6 +20,10 @@
         "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/activity_terminal.xml"
     },
     {
+        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/drawable_btn_green.xml.flat",
+        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/drawable/btn_green.xml"
+    },
+    {
         "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/layout_item_wifi.xml.flat",
         "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/item_wifi.xml"
     },
@@ -24,16 +32,12 @@
         "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/activity_network_test.xml"
     },
     {
+        "merged": "com.deekshith.tvsettingspro.app-debug-4:/layout_item_menu_row.xml.flat",
+        "source": "com.deekshith.tvsettingspro.app-main-6:/layout/item_menu_row.xml"
+    },
+    {
         "merged": "com.deekshith.tvsettingspro.app-debug-4:/layout_item_section_header.xml.flat",
         "source": "com.deekshith.tvsettingspro.app-main-6:/layout/item_section_header.xml"
-    },
-    {
-        "merged": "com.deekshith.tvsettingspro.app-debug-4:/drawable_card_selector.xml.flat",
-        "source": "com.deekshith.tvsettingspro.app-main-6:/drawable/card_selector.xml"
-    },
-    {
-        "merged": "com.deekshith.tvsettingspro.app-debug-4:/layout_activity_terminal.xml.flat",
-        "source": "com.deekshith.tvsettingspro.app-main-6:/layout/activity_terminal.xml"
     },
     {
         "merged": "com.deekshith.tvsettingspro.app-debug-4:/layout_item_setting_row.xml.flat",
@@ -48,24 +52,16 @@
         "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/activity_developer_tools.xml"
     },
     {
-        "merged": "com.deekshith.tvsettingspro.app-debug-4:/drawable_divider.xml.flat",
-        "source": "com.deekshith.tvsettingspro.app-main-6:/drawable/divider.xml"
+        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/drawable_divider.xml.flat",
+        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/drawable/divider.xml"
     },
     {
         "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/layout_activity_wifi.xml.flat",
         "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/activity_wifi.xml"
     },
     {
-        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/drawable_divider.xml.flat",
-        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/drawable/divider.xml"
-    },
-    {
-        "merged": "com.deekshith.tvsettingspro.app-debug-4:/drawable_btn_green.xml.flat",
-        "source": "com.deekshith.tvsettingspro.app-main-6:/drawable/btn_green.xml"
-    },
-    {
-        "merged": "com.deekshith.tvsettingspro.app-debug-4:/layout_item_menu_tile.xml.flat",
-        "source": "com.deekshith.tvsettingspro.app-main-6:/layout/item_menu_tile.xml"
+        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/layout_item_section_header.xml.flat",
+        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/item_section_header.xml"
     },
     {
         "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/mipmap-mdpi_ic_launcher.xml.flat",
@@ -80,12 +76,8 @@
         "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/drawable/card_selector.xml"
     },
     {
-        "merged": "com.deekshith.tvsettingspro.app-debug-4:/drawable_btn_selector.xml.flat",
-        "source": "com.deekshith.tvsettingspro.app-main-6:/drawable/btn_selector.xml"
-    },
-    {
-        "merged": "com.deekshith.tvsettingspro.app-debug-4:/layout_activity_settings_list.xml.flat",
-        "source": "com.deekshith.tvsettingspro.app-main-6:/layout/activity_settings_list.xml"
+        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/layout_item_menu_row.xml.flat",
+        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/item_menu_row.xml"
     },
     {
         "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/drawable_bg_card.xml.flat",
@@ -96,6 +88,10 @@
         "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/item_app.xml"
     },
     {
+        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/drawable_icon_badge.xml.flat",
+        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/drawable/icon_badge.xml"
+    },
+    {
         "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/layout_activity_app_manager.xml.flat",
         "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/activity_app_manager.xml"
     },
@@ -104,7 +100,11 @@
         "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/activity_display_sound.xml"
     },
     {
-        "merged": "com.deekshith.tvsettingspro.app-debug-4:/layout_activity_main.xml.flat",
-        "source": "com.deekshith.tvsettingspro.app-main-6:/layout/activity_main.xml"
+        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/drawable_row_selector.xml.flat",
+        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/drawable/row_selector.xml"
+    },
+    {
+        "merged": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-debug-4:/layout_item_menu_tile.xml.flat",
+        "source": "/home/deekshith/.gradle/daemon/8.7/com.deekshith.tvsettingspro.app-main-6:/layout/item_menu_tile.xml"
     }
 ]
