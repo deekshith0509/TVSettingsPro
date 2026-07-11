@@ -2,119 +2,73 @@ package com.deekshith.tvsettingspro
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
-import android.os.Bundle
-import android.os.Handler
-import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.GridLayout
-import android.widget.LinearLayout
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.GridView
 import android.widget.TextView
+import android.os.Bundle
+import com.deekshith.tvsettingspro.service.AdBlockVpnService
 import com.deekshith.tvsettingspro.ui.*
 
 class MainActivity : Activity() {
 
-    data class MenuItem(val label: String, val icon: String, val cls: Class<*>)
+    private data class Tile(val icon: String, val label: String, val cls: Class<*>)
 
-    private val items = listOf(
-        MenuItem("Wi-Fi", "📶", WifiActivity::class.java),
-        MenuItem("Display\n& Sound", "🖥", DisplaySoundActivity::class.java),
-        MenuItem("Apps", "📦", AppManagerActivity::class.java),
-        MenuItem("System\nInfo", "ℹ", SystemInfoActivity::class.java),
-        MenuItem("Network\nTest", "🌐", NetworkTestActivity::class.java),
-        MenuItem("Terminal", "⌨", TerminalActivity::class.java),
-        MenuItem("Developer\nTools", "🔧", DeveloperToolsActivity::class.java),
-        MenuItem("Ad\nBlocker", "🛡", AdBlockerActivity::class.java)
+    private val tiles = listOf(
+        Tile("📶", "Wi-Fi",         WifiActivity::class.java),
+        Tile("🖥", "Display\n& Sound", DisplaySoundActivity::class.java),
+        Tile("📦", "Apps",          AppManagerActivity::class.java),
+        Tile("ℹ", "System\nInfo",  SystemInfoActivity::class.java),
+        Tile("🌐", "Network\nTest", NetworkTestActivity::class.java),
+        Tile("⌨", "Terminal",      TerminalActivity::class.java),
+        Tile("🔧", "Dev\nTools",    DeveloperToolsActivity::class.java),
+        Tile("🛡", "Ad\nBlocker",   AdBlockerActivity::class.java)
     )
-
-    private lateinit var grid: GridLayout
-    private lateinit var tvSubtitle: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        grid = findViewById(R.id.grid_menu)
-        tvSubtitle = findViewById(R.id.tv_subtitle)
-        buildGrid()
+
+        val grid = findViewById<GridView>(R.id.grid_menu)
+        grid.adapter = TileAdapter()
+        grid.setOnItemClickListener { _, _, pos, _ ->
+            startActivity(Intent(this, tiles[pos].cls))
+        }
+        grid.setOnKeyListener { _, k, e ->
+            if (e.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_CENTER) {
+                val pos = grid.selectedItemPosition
+                if (pos >= 0) startActivity(Intent(this, tiles[pos].cls))
+                true
+            } else false
+        }
+        grid.post { grid.requestFocus(); grid.setSelection(0) }
     }
 
     override fun onResume() {
         super.onResume()
-        updateSubtitle()
-    }
-
-    private fun updateSubtitle() {
         val wm = getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
-        val info = wm.connectionInfo
-        val ssid = info?.ssid?.replace("\"", "") ?: "Not connected"
-        val vpnOn = getSharedPreferences("tvsettings", MODE_PRIVATE)
-            .getBoolean("vpn_enabled", false)
-        val adStatus = if (vpnOn) "  🛡 Ad Blocker ON" else ""
-        tvSubtitle.text = "Wi-Fi: $ssid$adStatus"
+        val ssid = wm.connectionInfo?.ssid?.trim('"') ?: "—"
+        val vpn  = if (AdBlockVpnService.isRunning.get()) " | Ad Blocker ON" else ""
+        findViewById<TextView>(R.id.tv_subtitle).text = "WiFi: $ssid$vpn"
     }
 
-    private fun buildGrid() {
-        grid.removeAllViews()
-        val cols = 4
-        val totalW = resources.displayMetrics.widthPixels - (64 * resources.displayMetrics.density).toInt()
-        val cellW = totalW / cols
-        val cellH = (cellW * 0.85).toInt()
-        val margin = (8 * resources.displayMetrics.density).toInt()
+    private class TileVH(val icon: TextView, val label: TextView)
 
-        for ((index, item) in items.withIndex()) {
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                isFocusable = true
-                isFocusableInTouchMode = false
-                setBackgroundResource(R.drawable.card_selector)
-                setPadding(16, 16, 16, 16)
-                tag = index
-            }
+    private inner class TileAdapter : BaseAdapter() {
+        override fun getCount() = tiles.size
+        override fun getItem(p: Int) = tiles[p]
+        override fun getItemId(p: Int) = p.toLong()
 
-            val icon = TextView(this).apply {
-                text = item.icon
-                textSize = 32f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-            }
-
-            val label = TextView(this).apply {
-                text = item.label
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setTextColor(0xFFB0BEC5.toInt())
-                setPadding(0, 8, 0, 0)
-            }
-
-            card.addView(icon)
-            card.addView(label)
-
-            val params = GridLayout.LayoutParams().apply {
-                width = cellW
-                height = cellH
-                setMargins(margin, margin, margin, margin)
-                columnSpec = GridLayout.spec(index % cols)
-                rowSpec = GridLayout.spec(index / cols)
-            }
-            card.layoutParams = params
-
-            card.setOnClickListener { startActivity(Intent(this, item.cls)) }
-            card.setOnKeyListener { _, keyCode, event ->
-                if (event.action == KeyEvent.ACTION_DOWN &&
-                    keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
-                    startActivity(Intent(this, item.cls))
-                    true
-                } else false
-            }
-
-            grid.addView(card)
-        }
-
-        // Set focus on first card after layout
-        grid.post {
-            grid.getChildAt(0)?.requestFocus()
+        override fun getView(pos: Int, convert: View?, parent: ViewGroup): View {
+            val view = convert ?: LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_menu_tile, parent, false)
+                .also { it.tag = TileVH(it.findViewById(R.id.tv_icon), it.findViewById(R.id.tv_label)) }
+            val tile = tiles[pos]
+            (view.tag as TileVH).apply { icon.text = tile.icon; label.text = tile.label }
+            return view
         }
     }
 }

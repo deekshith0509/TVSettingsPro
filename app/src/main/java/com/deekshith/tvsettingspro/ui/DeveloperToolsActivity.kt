@@ -1,152 +1,117 @@
 package com.deekshith.tvsettingspro.ui
 
-import android.app.Activity
-import android.os.Bundle
-import android.view.KeyEvent
-import android.view.View
-import android.widget.TextView
+import android.app.AlertDialog
+import android.os.Build
+import android.os.Handler
 import android.widget.Toast
-import com.deekshith.tvsettingspro.R
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
-class DeveloperToolsActivity : Activity() {
+class DeveloperToolsActivity : BaseSettingsActivity() {
 
-    private lateinit var tvOutput: TextView
-    private lateinit var btnAdbToggle: TextView
+    private val handler = Handler()
 
-    // Known malware packages on this TV
-    private val MALWARE_PACKAGES = listOf(
-        "com.proxypeer.peerapp",
-        "com.n2.systemservice0644",
-        "com.android.media.tools"
-    )
+    override fun screenTitle() = "Developer Tools"
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_developer_tools)
-        tvOutput = findViewById(R.id.tv_output)
-        btnAdbToggle = findViewById(R.id.btn_adb_toggle)
+    override fun onBuildContent() {
+        val items = mutableListOf<SettingsItem>()
 
-        btnKey(R.id.btn_back) { finish() }
-        btnKey(R.id.btn_adb_toggle) { toggleAdb() }
-        btnKey(R.id.btn_logcat) { viewLogcat() }
-        btnKey(R.id.btn_bugreport) { bugReport() }
-        btnKey(R.id.btn_malware_disable) { disableMalware() }
-        btnKey(R.id.btn_clear_cache) { clearCache() }
-        btnKey(R.id.btn_dump_props) { dumpProps() }
+        items += SettingsItem.Header("System Info")
+        items += SettingsItem.Row("Build fingerprint", Build.FINGERPRINT, "copy_fp")
+        items += SettingsItem.Row("Android ID", getAndroidId(), "copy_aid")
 
-        checkAdbStatus()
+        items += SettingsItem.Header("ADB")
+        items += SettingsItem.Row("ADB status", getAdbStatus(), "adb_status")
+        items += SettingsItem.Row("Enable USB Debugging", "", "adb_enable")
+
+        items += SettingsItem.Header("Logcat")
+        items += SettingsItem.Row("View last 50 lines",  "", "logcat_50")
+        items += SettingsItem.Row("View AdBlocker log",  "", "logcat_vpn")
+        items += SettingsItem.Row("Clear logcat",        "", "logcat_clear")
+
+        items += SettingsItem.Header("Known Proxyware (this TV)")
+        items += SettingsItem.Row("com.connectbytes.app",         checkPkg("com.connectbytes.app"),     "pkg_connectbytes")
+        items += SettingsItem.Row("com.windscribe.vpn",           checkPkg("com.windscribe.vpn"),       "pkg_windscribe")
+        items += SettingsItem.Row("com.asocks.app",               checkPkg("com.asocks.app"),           "pkg_asocks")
+
+        items += SettingsItem.Header("Developer Options")
+        items += SettingsItem.Row("Open system Developer Options", "", "dev_opts")
+        items += SettingsItem.Row("Open system Settings",          "", "sys_settings")
+        items += SettingsItem.Row("Send bug report",               "", "bugreport")
+
+        adapter.update(items)
+        setupRowClick()
     }
 
-    private fun btnKey(id: Int, action: () -> Unit) {
-        val v = findViewById<View>(id)
-        v.setOnClickListener { action() }
-        v.setOnKeyListener { _, kc, ev ->
-            if (ev.action == KeyEvent.ACTION_DOWN && kc == KeyEvent.KEYCODE_DPAD_CENTER) {
-                action(); true
-            } else false
+    override fun onRowSelected(item: SettingsItem.Row, position: Int) {
+        when (item.tag as? String) {
+            "logcat_50"    -> showLogcat("logcat -t 50")
+            "logcat_vpn"   -> showLogcat("logcat -d -t 100 AdBlockVpn:I VpnControl:I *:S")
+            "logcat_clear" -> { Runtime.getRuntime().exec("logcat -c"); Toast.makeText(this,"Cleared",Toast.LENGTH_SHORT).show() }
+            "adb_enable"   -> startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            "dev_opts"     -> startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            "sys_settings" -> startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+            "bugreport"    -> Toast.makeText(this,"Use: adb bugreport", Toast.LENGTH_LONG).show()
+            "pkg_connectbytes", "pkg_windscribe", "pkg_asocks" -> {
+                val pkg = when(item.tag) {
+                    "pkg_connectbytes" -> "com.connectbytes.app"
+                    "pkg_windscribe"   -> "com.windscribe.vpn"
+                    else               -> "com.asocks.app"
+                }
+                showPackageDialog(pkg)
+            }
         }
     }
 
-    private fun checkAdbStatus() {
+    private fun showLogcat(cmd: String) {
         Thread {
-            val result = shell("getprop service.adb.tcp.port")
-            val port = result.trim()
-            runOnUiThread {
-                btnAdbToggle.text = if (port == "5555") "ADB Over Network: ON (port 5555)"
-                                    else "ADB Over Network: OFF (tap to enable)"
+            val out = try {
+                val p = Runtime.getRuntime().exec(cmd)
+                BufferedReader(InputStreamReader(p.inputStream)).readText().trim()
+            } catch (e: Exception) { "Error: ${e.message}" }
+            handler.post {
+                AlertDialog.Builder(this)
+                    .setTitle("Logcat")
+                    .setMessage(out.takeLast(4000))
+                    .setPositiveButton("OK", null)
+                    .show()
             }
-        }.start()
+        }.also { it.isDaemon = true }.start()
     }
 
-    private fun toggleAdb() {
-        Thread {
-            val port = shell("getprop service.adb.tcp.port").trim()
-            val result = if (port == "5555") {
-                shell("setprop service.adb.tcp.port -1\nstop adbd\nstart adbd")
-                "ADB network disabled"
-            } else {
-                shell("setprop service.adb.tcp.port 5555\nstop adbd\nstart adbd")
-                "ADB network enabled on port 5555"
-            }
-            runOnUiThread {
-                tvOutput.text = result
-                checkAdbStatus()
-            }
-        }.start()
-    }
-
-    private fun viewLogcat() {
-        tvOutput.text = "Loading logcat..."
-        Thread {
-            val result = shell("logcat -d -t 60 *:W")
-            runOnUiThread { tvOutput.text = result.takeLast(3000) }
-        }.start()
-    }
-
-    private fun bugReport() {
-        tvOutput.text = "Collecting bug report..."
-        Thread {
-            val sb = StringBuilder()
-            sb.append(shell("getprop"))
-            sb.append("\n\n=== PROCESSES ===\n")
-            sb.append(shell("ps"))
-            sb.append("\n\n=== MEMORY ===\n")
-            sb.append(shell("cat /proc/meminfo"))
-            sb.append("\n\n=== LOGCAT (last 50) ===\n")
-            sb.append(shell("logcat -d -t 50 *:E"))
-            runOnUiThread { tvOutput.text = sb.toString().takeLast(4000) }
-        }.start()
-    }
-
-    private fun disableMalware() {
-        tvOutput.text = "Disabling malware apps..."
-        Thread {
-            val sb = StringBuilder()
-            for (pkg in MALWARE_PACKAGES) {
-                // Check if installed
-                val check = shell("pm list packages $pkg").trim()
-                if (check.isEmpty()) {
-                    sb.appendLine("$pkg: not installed")
-                    continue
+    private fun showPackageDialog(pkg: String) {
+        val installed = checkPkg(pkg) == "Installed"
+        AlertDialog.Builder(this)
+            .setTitle(pkg)
+            .setMessage(if (installed) "This package is installed (proxyware).\nDisable it?" else "Not installed on this device.")
+            .apply {
+                if (installed) {
+                    setPositiveButton("Open App Settings") { _, _ ->
+                        startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.fromParts("package", pkg, null)))
+                    }
                 }
-                // pm disable works without root on user builds for user-installed apps
-                val result = shell("pm disable $pkg")
-                sb.appendLine("$pkg: ${result.trim().ifEmpty { "disable command sent" }}")
-                // Also kill it
-                shell("am force-stop $pkg")
             }
-            // Block network traffic (requires no root, uses local iptables if available)
-            for (pkg in MALWARE_PACKAGES) {
-                val uid = shell("pm dump $pkg | grep userId").trim()
-                sb.appendLine("$pkg uid: $uid")
-            }
-            runOnUiThread { tvOutput.text = sb.toString() }
-        }.start()
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
-    private fun clearCache() {
-        tvOutput.text = "Clearing caches..."
-        Thread {
-            val result = shell("pm clear com.google.android.youtube.tv")
-            runOnUiThread { tvOutput.text = "YouTube cache: $result\n\nNote: Full cache clear requires root." }
-        }.start()
-    }
-
-    private fun dumpProps() {
-        tvOutput.text = "Loading..."
-        Thread {
-            val result = shell("getprop")
-            runOnUiThread { tvOutput.text = result.take(4000) }
-        }.start()
-    }
-
-    private fun shell(cmd: String): String {
+    private fun getAdbStatus(): String {
         return try {
-            val proc = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
-            proc.waitFor()
-            val out = proc.inputStream.bufferedReader().readText()
-            val err = proc.errorStream.bufferedReader().readText()
-            out + (if (err.isNotBlank()) "\nSTDERR: $err" else "")
-        } catch (e: Exception) { "Error: ${e.message}" }
+            val p = Runtime.getRuntime().exec("getprop init.svc.adbd")
+            BufferedReader(InputStreamReader(p.inputStream)).readLine()?.trim() ?: "unknown"
+        } catch (_: Exception) { "unknown" }
+    }
+
+    private fun getAndroidId(): String {
+        return android.provider.Settings.Secure.getString(contentResolver,
+            android.provider.Settings.Secure.ANDROID_ID) ?: "—"
+    }
+
+    private fun checkPkg(pkg: String): String {
+        return try {
+            packageManager.getApplicationInfo(pkg, 0)
+            "Installed"
+        } catch (_: Exception) { "Not installed" }
     }
 }

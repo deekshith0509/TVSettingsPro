@@ -1,138 +1,90 @@
 package com.deekshith.tvsettingspro.ui
 
-import android.app.Activity
-import android.content.Context
+import android.app.AlertDialog
+import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Bundle
-import android.view.KeyEvent
-import android.view.View
-import android.view.ViewGroup
-import android.widget.*
-import com.deekshith.tvsettingspro.R
+import android.os.Handler
+import android.widget.Toast
 
-class AppManagerActivity : Activity() {
+class AppManagerActivity : BaseSettingsActivity() {
 
-    private lateinit var listApps: ListView
-    private lateinit var btnLaunch: TextView
-    private lateinit var btnDisable: TextView
-    private lateinit var btnInfo: TextView
-    private var allPackages: List<PackageInfo> = emptyList()
-    private var displayedPackages: List<PackageInfo> = emptyList()
-    private var filter = "user"
+    private enum class Filter { USER, SYSTEM, ALL }
+    private var filter = Filter.USER
+    private val handler = Handler()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_app_manager)
+    override fun screenTitle() = "App Manager"
 
-        listApps = findViewById(R.id.list_apps)
-        btnLaunch = findViewById(R.id.btn_launch)
-        btnDisable = findViewById(R.id.btn_disable)
-        btnInfo = findViewById(R.id.btn_info)
-
-        setupButtons()
+    override fun onBuildContent() {
         loadApps()
-    }
-
-    private fun setupButtons() {
-        btnKey(R.id.btn_back) { finish() }
-        btnKey(R.id.btn_filter_user) { setFilter("user") }
-        btnKey(R.id.btn_filter_system) { setFilter("system") }
-        btnKey(R.id.btn_filter_all) { setFilter("all") }
-
-        btnLaunch.setOnClickListener { launchSelected() }
-        btnLaunch.setOnKeyListener { _, kc, ev ->
-            if (ev.action == KeyEvent.ACTION_DOWN && kc == KeyEvent.KEYCODE_DPAD_CENTER) {
-                launchSelected(); true
-            } else false
-        }
-
-        btnDisable.setOnClickListener { showAppInfo() }
-        btnDisable.setOnKeyListener { _, kc, ev ->
-            if (ev.action == KeyEvent.ACTION_DOWN && kc == KeyEvent.KEYCODE_DPAD_CENTER) {
-                showAppInfo(); true
-            } else false
-        }
-
-        btnInfo.setOnClickListener { showAppInfo() }
-        btnInfo.setOnKeyListener { _, kc, ev ->
-            if (ev.action == KeyEvent.ACTION_DOWN && kc == KeyEvent.KEYCODE_DPAD_CENTER) {
-                showAppInfo(); true
-            } else false
-        }
-    }
-
-    private fun btnKey(id: Int, action: () -> Unit) {
-        val v = findViewById<View>(id)
-        v.setOnClickListener { action() }
-        v.setOnKeyListener { _, kc, ev ->
-            if (ev.action == KeyEvent.ACTION_DOWN && kc == KeyEvent.KEYCODE_DPAD_CENTER) {
-                action(); true
-            } else false
-        }
+        setupRowClick()
     }
 
     private fun loadApps() {
-        allPackages = packageManager.getInstalledPackages(0)
-            .sortedBy { it.applicationInfo.loadLabel(packageManager).toString().lowercase() }
-        applyFilter()
-    }
+        val pm = packageManager
+        val flags = PackageManager.GET_META_DATA
+        val all = pm.getInstalledApplications(flags)
 
-    private fun setFilter(f: String) {
-        filter = f
-        applyFilter()
-    }
+        val filtered = when (filter) {
+            Filter.USER   -> all.filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+            Filter.SYSTEM -> all.filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0 }
+            Filter.ALL    -> all
+        }.sortedBy { pm.getApplicationLabel(it).toString().lowercase() }
 
-    private fun applyFilter() {
-        displayedPackages = when (filter) {
-            "user" -> allPackages.filter { (it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
-            "system" -> allPackages.filter { (it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 }
-            else -> allPackages
+        val items = mutableListOf<SettingsItem>()
+
+        // Filter toggles as rows
+        items += SettingsItem.Header("Show")
+        items += SettingsItem.Row(
+            if (filter == Filter.USER) "▶ User apps (${filtered.size})" else "  User apps",
+            "", "filter_user")
+        items += SettingsItem.Row(
+            if (filter == Filter.SYSTEM) "▶ System apps (${filtered.size})" else "  System apps",
+            "", "filter_sys")
+        items += SettingsItem.Row(
+            if (filter == Filter.ALL) "▶ All apps (${filtered.size})" else "  All apps",
+            "", "filter_all")
+
+        items += SettingsItem.Header("Applications  (${filtered.size})")
+        for (app in filtered) {
+            val label = pm.getApplicationLabel(app).toString()
+            val sys = if ((app.flags and ApplicationInfo.FLAG_SYSTEM) != 0) "SYS" else "USR"
+            items += SettingsItem.Row(label, sys, app)
         }
-        listApps.adapter = AppAdapter()
+
+        adapter.update(items)
+        setToolbarInfo("${filtered.size} apps")
     }
 
-    private fun launchSelected() {
-        val pos = listApps.checkedItemPosition.let { if (it == ListView.INVALID_POSITION) listApps.selectedItemPosition else it }
-        val pkg = displayedPackages.getOrNull(pos) ?: run {
-            Toast.makeText(this, "Select an app first", Toast.LENGTH_SHORT).show(); return
+    override fun onRowSelected(item: SettingsItem.Row, position: Int) {
+        when (item.tag) {
+            "filter_user" -> { filter = Filter.USER;   loadApps() }
+            "filter_sys"  -> { filter = Filter.SYSTEM; loadApps() }
+            "filter_all"  -> { filter = Filter.ALL;    loadApps() }
+            is ApplicationInfo -> showAppDialog(item.tag)
         }
-        val intent = packageManager.getLaunchIntentForPackage(pkg.packageName)
-        if (intent != null) startActivity(intent)
-        else Toast.makeText(this, "No launcher for ${pkg.packageName}", Toast.LENGTH_SHORT).show()
     }
 
-    private fun showAppInfo() {
-        val pos = listApps.selectedItemPosition
-        val pkg = displayedPackages.getOrNull(pos) ?: run {
-            Toast.makeText(this, "Select an app first", Toast.LENGTH_SHORT).show(); return
-        }
-        val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-        intent.data = Uri.parse("package:${pkg.packageName}")
-        startActivity(intent)
-    }
+    private fun showAppDialog(app: ApplicationInfo) {
+        val pm = packageManager
+        val label = pm.getApplicationLabel(app).toString()
+        val pkg   = app.packageName
+        val ver   = try { pm.getPackageInfo(pkg, 0).versionName } catch (_: Exception) { "?" }
 
-    inner class AppAdapter : BaseAdapter() {
-        override fun getCount() = displayedPackages.size
-        override fun getItem(p: Int) = displayedPackages[p]
-        override fun getItemId(p: Int) = p.toLong()
-        override fun getView(pos: Int, convertView: View?, parent: ViewGroup): View {
-            val v = convertView ?: layoutInflater.inflate(R.layout.item_app, parent, false)
-            val pkg = displayedPackages[pos]
-            v.findViewById<TextView>(R.id.tv_app_name).text =
-                pkg.applicationInfo.loadLabel(packageManager).toString()
-            v.findViewById<TextView>(R.id.tv_app_pkg).text = pkg.packageName
-            val size = try {
-                val f = android.content.pm.PackageManager::class.java
-                    .getMethod("getPackageSizeInfo", String::class.java)
-                "-"
-            } catch (e: Exception) { "-" }
-            v.findViewById<TextView>(R.id.tv_app_size).text = "v${pkg.versionName ?: "?"}"
-            v.isFocusable = true
-            v.setBackgroundResource(R.drawable.card_selector)
-            return v
-        }
+        AlertDialog.Builder(this)
+            .setTitle(label)
+            .setMessage("Package: $pkg\nVersion: $ver")
+            .setPositiveButton("Open") { _, _ ->
+                val intent = pm.getLaunchIntentForPackage(pkg)
+                if (intent != null) startActivity(intent)
+                else Toast.makeText(this, "No launch intent", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Settings") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", pkg, null)))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 }

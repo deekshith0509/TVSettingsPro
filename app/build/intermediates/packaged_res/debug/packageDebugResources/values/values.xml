@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="accent">#FFE94560</color>
+    <color name="accent">#FF2196F3</color>
     <color name="accent_green">#FF4CAF50</color>
     <color name="accent_orange">#FFFF9800</color>
-    <color name="bg_card">#FF16213E</color>
-    <color name="bg_card_focused">#FF0F3460</color>
-    <color name="bg_dark">#FF1A1A2E</color>
-    <color name="divider">#FF263238</color>
-    <color name="focused_border">#FFE94560</color>
+    <color name="accent_red">#FFF44336</color>
+    <color name="bg_card">#FF1E1E1E</color>
+    <color name="bg_card_focused">#FF2C2C2C</color>
+    <color name="bg_dark">#FF111111</color>
+    <color name="divider">#FF2C2C2C</color>
+    <color name="focused_border">#FF2196F3</color>
     <color name="text_primary">#FFFFFFFF</color>
-    <color name="text_secondary">#FFB0BEC5</color>
+    <color name="text_secondary">#FF9E9E9E</color>
     <string name="ad_blocker">Ad Blocker</string>
     <string name="app_manager">Apps</string>
     <string name="app_name">TV Settings Pro</string>
@@ -19,14 +20,17 @@
     <string name="system_info">System Info</string>
     <string name="terminal">Terminal</string>
     <string name="wifi">Wi-Fi</string>
-    <style name="AppTheme" parent="android:Theme.Material">
-        <item name="android:colorPrimary">@color/bg_dark</item>
-        <item name="android:colorPrimaryDark">@color/bg_dark</item>
-        <item name="android:colorAccent">@color/accent</item>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#FF111111</item>
+        <item name="android:colorPrimaryDark">#FF111111</item>
+        <item name="android:colorAccent">#FF2196F3</item>
         <item name="android:windowBackground">@color/bg_dark</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:windowFullscreen">false</item>
+        <item name="android:listSelector">@drawable/row_selector</item>
+        <item name="android:activatedBackgroundIndicator">@drawable/row_selector</item>
+    </style>
+    <style name="SettingsActivity" parent="AppTheme">
+        <item name="android:windowBackground">@color/bg_dark</item>
     </style>
 </resources>

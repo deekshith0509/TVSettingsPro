@@ -5,97 +5,106 @@ import android.os.Bundle
 import android.os.Handler
 import android.view.KeyEvent
 import android.view.View
-import android.widget.EditText
-import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.deekshith.tvsettingspro.R
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
 class TerminalActivity : Activity() {
 
     private lateinit var tvOutput: TextView
-    private lateinit var etCommand: EditText
-    private lateinit var scrollView: ScrollView
-    private val outputBuffer = StringBuilder("TV Settings Pro Terminal\n$ ")
+    private lateinit var scroll: ScrollView
+    private val handler = Handler()
+    private val sb = StringBuilder()
+
+    private val quickCmds = listOf(
+        "ps" to "ps",
+        "top" to "top -n 1",
+        "df" to "df",
+        "ip addr" to "ip addr",
+        "ip route" to "ip route show",
+        "wifi" to "dumpsys wifi | head -30",
+        "netstat" to "netstat -tuln",
+        "logcat" to "logcat -t 30 *:W",
+        "vpn log" to "logcat -d -t 50 AdBlockVpn:I *:S",
+        "uptime" to "uptime",
+        "getprop" to "getprop ro.build.version.release",
+        "meminfo" to "cat /proc/meminfo"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_terminal)
+
         tvOutput = findViewById(R.id.tv_output)
-        etCommand = findViewById(R.id.et_command)
-        scrollView = findViewById(R.id.scroll_output)
+        scroll = findViewById(R.id.scroll_output)
 
-        btnKey(R.id.btn_back) { finish() }
-        btnKey(R.id.btn_run) { runCommand() }
-        btnKey(R.id.btn_clear) { clearOutput() }
+        val btnBack = findViewById<TextView>(R.id.btn_back)
+        btnBack.setOnClickListener { finish() }
+        btnBack.setOnKeyListener { _, k, e ->
+            if (e.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_CENTER) { finish(); true } else false
+        }
 
-        // Quick command buttons
-        quickCmd(R.id.cmd_ps, "ps")
-        quickCmd(R.id.cmd_top, "top -n1")
-        quickCmd(R.id.cmd_df, "df -h")
-        quickCmd(R.id.cmd_ip, "ip addr")
-        quickCmd(R.id.cmd_netstat, "netstat -tn")
-        quickCmd(R.id.cmd_logcat, "logcat -d -t 30")
-
-        etCommand.setOnEditorActionListener { _, _, _ -> runCommand(); true }
-    }
-
-    private fun btnKey(id: Int, action: () -> Unit) {
-        val v = findViewById<View>(id)
-        v.setOnClickListener { action() }
-        v.setOnKeyListener { _, kc, ev ->
-            if (ev.action == KeyEvent.ACTION_DOWN && kc == KeyEvent.KEYCODE_DPAD_CENTER) {
-                action(); true
+        val btnClear = findViewById<TextView>(R.id.btn_clear)
+        btnClear.setOnClickListener { sb.clear(); sb.append("$ "); tvOutput.text = sb }
+        btnClear.setOnKeyListener { _, k, e ->
+            if (e.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_CENTER) {
+                sb.clear(); sb.append("$ "); tvOutput.text = sb; true
             } else false
         }
-    }
 
-    private fun quickCmd(id: Int, cmd: String) {
-        val v = findViewById<TextView>(id)
-        v.setOnClickListener { etCommand.setText(cmd); runCommand() }
-        v.setOnKeyListener { _, kc, ev ->
-            if (ev.action == KeyEvent.ACTION_DOWN && kc == KeyEvent.KEYCODE_DPAD_CENTER) {
-                etCommand.setText(cmd); runCommand(); true
-            } else false
+        // Build quick-command buttons
+        val ll = findViewById<LinearLayout>(R.id.ll_quick_cmds)
+        val dp8 = (8 * resources.displayMetrics.density).toInt()
+        val dp4 = (4 * resources.displayMetrics.density).toInt()
+
+        for ((label, cmd) in quickCmds) {
+            val btn = TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTextColor(0xFFFFFFFF.toInt())
+                setPadding(dp8 * 2, dp4, dp8 * 2, dp4)
+                setBackgroundResource(R.drawable.btn_selector)
+                isFocusable = true
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT
+                ).also { it.setMargins(dp4, dp8, dp4, dp8) }
+                layoutParams = lp
+            }
+            btn.setOnClickListener { runCmd(cmd) }
+            btn.setOnKeyListener { _, k, e ->
+                if (e.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_CENTER) {
+                    runCmd(cmd); true
+                } else false
+            }
+            ll.addView(btn)
         }
+
+        // Focus first quick command button
+        ll.post { ll.getChildAt(0)?.requestFocus() }
     }
 
-    private fun runCommand() {
-        val cmd = etCommand.text.toString().trim()
-        if (cmd.isEmpty()) return
-        etCommand.setText("")
-        appendOutput("\n$ $cmd\n")
-
+    private fun runCmd(cmd: String) {
+        sb.append("\n$ $cmd\n")
+        tvOutput.text = sb
+        Toast.makeText(this, "Running: $cmd", Toast.LENGTH_SHORT).show()
         Thread {
             val result = try {
-                val proc = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
-                proc.waitFor()
-                val out = proc.inputStream.bufferedReader().readText()
-                val err = proc.errorStream.bufferedReader().readText()
-                out + (if (err.isNotBlank()) err else "")
-            } catch (e: Exception) { "Error: ${e.message}\n" }
-
-            runOnUiThread {
-                appendOutput(result.ifEmpty { "(no output)\n" })
-                appendOutput("$ ")
+                val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
+                val out = BufferedReader(InputStreamReader(p.inputStream)).readText()
+                val err = BufferedReader(InputStreamReader(p.errorStream)).readText()
+                (if (out.isNotBlank()) out else "") + (if (err.isNotBlank()) "\nSTDERR: $err" else "")
+            } catch (e: Exception) { "ERROR: ${e.message}" }
+            handler.post {
+                sb.append(result.trim())
+                sb.append("\n$ ")
+                tvOutput.text = sb
+                scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
             }
-        }.start()
-    }
-
-    private fun appendOutput(text: String) {
-        outputBuffer.append(text)
-        // Limit buffer size
-        if (outputBuffer.length > 20000) {
-            val cut = outputBuffer.indexOf('\n', outputBuffer.length - 15000)
-            if (cut > 0) outputBuffer.delete(0, cut + 1)
-        }
-        tvOutput.text = outputBuffer
-        scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
-    }
-
-    private fun clearOutput() {
-        outputBuffer.clear()
-        outputBuffer.append("$ ")
-        tvOutput.text = outputBuffer
+        }.also { it.isDaemon = true }.start()
     }
 }

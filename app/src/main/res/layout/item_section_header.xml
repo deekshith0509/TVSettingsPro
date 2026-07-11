@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tv_header"
+    android:layout_width="match_parent"
+    android:layout_height="40dp"
+    android:paddingStart="32dp"
+    android:paddingEnd="32dp"
+    android:gravity="bottom|start"
+    android:paddingBottom="6dp"
+    android:textSize="11sp"
+    android:textAllCaps="true"
+    android:textColor="@color/accent"
+    android:textStyle="bold"
+    android:background="@color/bg_dark"
+    android:focusable="false"/>

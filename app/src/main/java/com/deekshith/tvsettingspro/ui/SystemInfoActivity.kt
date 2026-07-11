@@ -1,120 +1,85 @@
 package com.deekshith.tvsettingspro.ui
 
-import android.app.Activity
+import android.app.ActivityManager
+import android.content.Intent
+import android.net.wifi.WifiManager
 import android.os.Build
-import android.os.Bundle
+import android.os.Environment
 import android.os.StatFs
-import android.view.KeyEvent
-import android.view.View
-import android.widget.TextView
-import com.deekshith.tvsettingspro.R
+import java.io.BufferedReader
 import java.io.File
-import java.io.RandomAccessFile
+import java.io.FileReader
 
-class SystemInfoActivity : Activity() {
+class SystemInfoActivity : BaseSettingsActivity() {
 
-    private lateinit var tvInfo: TextView
+    override fun screenTitle() = "System Info"
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_system_info)
-        tvInfo = findViewById(R.id.tv_info_content)
-
-        btnKey(R.id.btn_back) { finish() }
-        btnKey(R.id.btn_refresh) { loadInfo() }
-        loadInfo()
-    }
-
-    private fun btnKey(id: Int, action: () -> Unit) {
-        val v = findViewById<View>(id)
-        v.setOnClickListener { action() }
-        v.setOnKeyListener { _, kc, ev ->
-            if (ev.action == KeyEvent.ACTION_DOWN && kc == KeyEvent.KEYCODE_DPAD_CENTER) {
-                action(); true
-            } else false
-        }
-    }
-
-    private fun loadInfo() {
-        val sb = StringBuilder()
+    override fun onBuildContent() {
+        val items = mutableListOf<SettingsItem>()
 
         // Device
-        sb.append("=== DEVICE ===\n")
-        sb.append("Model:       ${Build.MODEL}\n")
-        sb.append("Manufacturer:${Build.MANUFACTURER}\n")
-        sb.append("Brand:       ${Build.BRAND}\n")
-        sb.append("Board:       ${Build.BOARD}\n")
-        sb.append("Android:     ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
-        sb.append("Build ID:    ${Build.ID}\n")
-        sb.append("Build type:  ${Build.TYPE}\n")
-        sb.append("Fingerprint: ${Build.FINGERPRINT.take(60)}\n")
-        sb.append("\n")
+        items += SettingsItem.Header("Device")
+        items += SettingsItem.Row("Model",     Build.MODEL)
+        items += SettingsItem.Row("Brand",     Build.BRAND)
+        items += SettingsItem.Row("Android",   Build.VERSION.RELEASE + "  (API ${Build.VERSION.SDK_INT})")
+        items += SettingsItem.Row("Build",     Build.DISPLAY)
+        items += SettingsItem.Row("CPU ABI",   Build.CPU_ABI)
 
         // CPU
-        sb.append("=== CPU ===\n")
-        try {
-            val cpuInfo = File("/proc/cpuinfo").readText()
-            val hwLine = cpuInfo.lines().find { it.startsWith("Hardware") }
-            val processorLines = cpuInfo.lines().filter { it.startsWith("processor") }
-            sb.append("Cores:       ${processorLines.size}\n")
-            if (hwLine != null) sb.append("$hwLine\n")
-            val bogoLine = cpuInfo.lines().find { it.startsWith("BogoMIPS") }
-            if (bogoLine != null) sb.append("$bogoLine\n")
-        } catch (e: Exception) { sb.append("CPU info unavailable\n") }
-
-        // CPU frequency
-        try {
-            val freq = File("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq").readText().trim()
-            val freqMhz = freq.toLong() / 1000
-            sb.append("Max freq:    ${freqMhz}MHz\n")
-        } catch (e: Exception) {}
-        sb.append("\n")
+        items += SettingsItem.Header("CPU")
+        val cpuInfo = readCpuInfo()
+        items += SettingsItem.Row("Hardware",  cpuInfo["Hardware"] ?: "—")
+        items += SettingsItem.Row("Processor", cpuInfo["Processor"] ?: "—")
+        items += SettingsItem.Row("Cores",     Runtime.getRuntime().availableProcessors().toString())
 
         // Memory
-        sb.append("=== MEMORY ===\n")
-        try {
-            val memInfo = File("/proc/meminfo").readLines()
-            for (line in memInfo.take(5)) sb.append("$line\n")
-        } catch (e: Exception) { sb.append("Memory info unavailable\n") }
-        sb.append("\n")
+        items += SettingsItem.Header("Memory")
+        val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val total = mi.totalMem / 1048576L
+        val avail = mi.availMem / 1048576L
+        val used  = total - avail
+        items += SettingsItem.Row("Total RAM", "$total MB")
+        items += SettingsItem.Row("Used  RAM", "$used MB")
+        items += SettingsItem.Row("Free  RAM", "$avail MB")
 
         // Storage
-        sb.append("=== STORAGE ===\n")
-        listOf("/data", "/system", "/cache").forEach { path ->
-            try {
-                val stat = StatFs(path)
-                val total = stat.blockCountLong * stat.blockSizeLong / (1024 * 1024)
-                val free = stat.availableBlocksLong * stat.blockSizeLong / (1024 * 1024)
-                sb.append("$path: ${free}MB free / ${total}MB total\n")
-            } catch (e: Exception) {}
-        }
-        sb.append("\n")
+        items += SettingsItem.Header("Storage")
+        val data = StatFs(Environment.getDataDirectory().path)
+        val dtotal = data.blockCountLong * data.blockSizeLong / 1073741824L
+        val dfree  = data.availableBlocksLong * data.blockSizeLong / 1073741824L
+        items += SettingsItem.Row("Data Total", "$dtotal GB")
+        items += SettingsItem.Row("Data Free",  "$dfree GB")
 
         // Network
-        sb.append("=== NETWORK ===\n")
-        try {
-            val result = Runtime.getRuntime().exec("ip addr").inputStream.bufferedReader().readText()
-            result.lines()
-                .filter { it.contains("inet ") && !it.contains("127.0.0") }
-                .forEach { sb.append("  $it\n") }
-        } catch (e: Exception) { sb.append("ip addr failed\n") }
+        items += SettingsItem.Header("Network")
+        val wm   = getSystemService(WIFI_SERVICE) as WifiManager
+        val info = wm.connectionInfo
+        items += SettingsItem.Row("SSID",    info?.ssid?.trim('"') ?: "Not connected")
+        items += SettingsItem.Row("IP",      int2ip(info?.ipAddress ?: 0))
+        items += SettingsItem.Row("BSSID",   info?.bssid ?: "—")
+        items += SettingsItem.Row("RSSI",    "${info?.rssi} dBm")
+        items += SettingsItem.Row("Link",    "${info?.linkSpeed} Mbps")
 
-        try {
-            val dns = Runtime.getRuntime().exec(arrayOf("getprop", "net.dns1"))
-                .inputStream.bufferedReader().readText().trim()
-            sb.append("DNS1: $dns\n")
-        } catch (e: Exception) {}
-        sb.append("\n")
+        adapter.update(items)
+        setToolbarInfo("Read-only")
+    }
 
-        // Uptime
-        sb.append("=== UPTIME ===\n")
+    private fun readCpuInfo(): Map<String, String> {
+        val map = mutableMapOf<String, String>()
         try {
-            val uptime = File("/proc/uptime").readText().trim().split(" ")[0].toDouble()
-            val h = (uptime / 3600).toInt()
-            val m = ((uptime % 3600) / 60).toInt()
-            sb.append("Uptime: ${h}h ${m}m\n")
-        } catch (e: Exception) {}
+            BufferedReader(FileReader("/proc/cpuinfo")).use { r ->
+                r.lineSequence().forEach { line ->
+                    val parts = line.split(":", limit = 2)
+                    if (parts.size == 2) map[parts[0].trim()] = parts[1].trim()
+                }
+            }
+        } catch (_: Exception) {}
+        return map
+    }
 
-        tvInfo.text = sb.toString()
+    private fun int2ip(ip: Int): String {
+        if (ip == 0) return "—"
+        return "${ip and 0xFF}.${(ip shr 8) and 0xFF}.${(ip shr 16) and 0xFF}.${(ip shr 24) and 0xFF}"
     }
 }
