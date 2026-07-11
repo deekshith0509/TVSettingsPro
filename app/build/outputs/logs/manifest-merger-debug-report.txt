@@ -1,0 +1,184 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:2:1-68:12
+INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:2:1-68:12
+INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:2:1-68:12
+INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:2:1-68:12
+	package
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:3:5-42
+		INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:2:11-69
+uses-permission#android.permission.INTERNET
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:6:5-67
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:6:22-64
+uses-permission#android.permission.ACCESS_NETWORK_STATE
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:7:5-79
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:7:22-76
+uses-permission#android.permission.ACCESS_WIFI_STATE
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:8:5-76
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:8:22-73
+uses-permission#android.permission.CHANGE_WIFI_STATE
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:9:5-76
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:9:22-73
+uses-permission#android.permission.CHANGE_NETWORK_STATE
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:10:5-79
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:10:22-76
+uses-permission#android.permission.ACCESS_FINE_LOCATION
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:11:5-79
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:11:22-76
+uses-permission#android.permission.BIND_VPN_SERVICE
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:14:5-75
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:14:22-72
+uses-permission#android.permission.WRITE_SETTINGS
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:17:5-73
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:17:22-70
+uses-permission#android.permission.CHANGE_CONFIGURATION
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:18:5-79
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:18:22-76
+uses-permission#android.permission.READ_LOGS
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:21:5-68
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:21:22-65
+uses-permission#android.permission.DUMP
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:22:5-63
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:22:22-60
+uses-permission#android.permission.PACKAGE_USAGE_STATS
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:23:5-78
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:23:22-75
+uses-permission#android.permission.SET_DEBUG_APP
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:26:5-72
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:26:22-69
+uses-feature#android.hardware.touchscreen
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:28:5-90
+	android:required
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:28:63-87
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:28:19-62
+uses-feature#android.software.leanback
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:29:5-87
+	android:required
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:29:60-84
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:29:19-59
+application
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:31:5-67:19
+INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:31:5-67:19
+	android:extractNativeLibs
+		INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml
+	android:label
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:33:9-41
+	android:hardwareAccelerated
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:35:9-43
+	android:allowBackup
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:32:9-36
+	android:theme
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:34:9-40
+activity#com.deekshith.tvsettingspro.MainActivity
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:37:9-46:20
+	android:launchMode
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:40:13-43
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:39:13-36
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:38:13-41
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER+category:name:android.intent.category.LEANBACK_LAUNCHER
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:41:13-45:29
+action#android.intent.action.MAIN
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:42:17-69
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:42:25-66
+category#android.intent.category.LAUNCHER
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:43:17-77
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:43:27-74
+category#android.intent.category.LEANBACK_LAUNCHER
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:44:17-86
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:44:27-83
+activity#com.deekshith.tvsettingspro.ui.WifiActivity
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:48:9-78
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:48:51-75
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:48:19-50
+activity#com.deekshith.tvsettingspro.ui.DisplaySoundActivity
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:49:9-86
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:49:59-83
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:49:19-58
+activity#com.deekshith.tvsettingspro.ui.AppManagerActivity
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:50:9-84
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:50:57-81
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:50:19-56
+activity#com.deekshith.tvsettingspro.ui.SystemInfoActivity
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:51:9-84
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:51:57-81
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:51:19-56
+activity#com.deekshith.tvsettingspro.ui.NetworkTestActivity
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:52:9-85
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:52:58-82
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:52:19-57
+activity#com.deekshith.tvsettingspro.ui.TerminalActivity
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:53:9-82
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:53:55-79
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:53:19-54
+activity#com.deekshith.tvsettingspro.ui.DeveloperToolsActivity
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:54:9-88
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:54:61-85
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:54:19-60
+activity#com.deekshith.tvsettingspro.ui.AdBlockerActivity
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:55:9-83
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:55:56-80
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:55:19-55
+service#com.deekshith.tvsettingspro.service.AdBlockVpnService
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:58:9-65:19
+	android:exported
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:60:13-37
+	android:permission
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:61:13-69
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:59:13-54
+intent-filter#action:name:android.net.VpnService
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:62:13-64:29
+action#android.net.VpnService
+ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:63:17-65
+	android:name
+		ADDED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml:63:25-62
+uses-sdk
+INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml
+INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/AndroidManifest.xml

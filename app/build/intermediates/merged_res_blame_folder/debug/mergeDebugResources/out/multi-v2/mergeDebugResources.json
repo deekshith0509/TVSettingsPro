@@ -1,0 +1,62 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.deekshith.tvsettingspro.app-debug-4:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/res/values/strings.xml",
+                    "from": {
+                        "startLines": "10,5,2,9,4,7,6,8,3",
+                        "startColumns": "4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "460,209,55,406,147,306,254,360,108",
+                        "endColumns": "49,44,52,53,61,53,51,45,38",
+                        "endOffsets": "505,249,103,455,204,355,301,401,142"
+                    },
+                    "to": {
+                        "startLines": "12,13,14,15,16,17,18,19,20",
+                        "startColumns": "4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "532,582,627,680,734,796,850,902,948",
+                        "endColumns": "49,44,52,53,61,53,51,45,38",
+                        "endOffsets": "577,622,675,729,791,845,897,943,982"
+                    }
+                },
+                {
+                    "source": "/home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/res/values/themes.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "11",
+                        "endColumns": "12",
+                        "endOffsets": "649"
+                    },
+                    "to": {
+                        "startLines": "21",
+                        "startColumns": "4",
+                        "startOffsets": "987",
+                        "endLines": "30",
+                        "endColumns": "12",
+                        "endOffsets": "1581"
+                    }
+                },
+                {
+                    "source": "/home/deekshith/Desktop/TV/TVSettingsPro/app/src/main/res/values/colors.xml",
+                    "from": {
+                        "startLines": "5,6,7,3,4,2,10,11,8,9",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "195,238,287,99,143,55,437,481,337,386",
+                        "endColumns": "42,48,49,43,51,43,43,50,48,50",
+                        "endOffsets": "233,282,332,138,190,94,476,527,381,432"
+                    },
+                    "to": {
+                        "startLines": "2,3,4,5,6,7,8,9,10,11",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,98,147,197,241,293,337,381,432,481",
+                        "endColumns": "42,48,49,43,51,43,43,50,48,50",
+                        "endOffsets": "93,142,192,236,288,332,376,427,476,527"
+                    }
+                }
+            ]
+        }
+    ]
+}

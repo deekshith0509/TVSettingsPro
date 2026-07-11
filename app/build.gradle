@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.deekshith.tvsettingspro'
+    compileSdk 33
+
+    defaultConfig {
+        applicationId "com.deekshith.tvsettingspro"
+        minSdk 22
+        targetSdk 33
+        versionCode 2
+        versionName "2.0.0"
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+}
+
+dependencies {
+    // Minimal - no AndroidX, pure Android framework
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.23'
+}

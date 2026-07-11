@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.deekshith.tvsettingspro"
+    android:versionCode="2"
+    android:versionName="2.0.0" >
+
+    <uses-sdk
+        android:minSdkVersion="22"
+        android:targetSdkVersion="33" />
+
+    <!-- Network permissions -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- VPN permission - required for VpnService -->
+    <uses-permission android:name="android.permission.BIND_VPN_SERVICE" />
+
+    <!-- Settings permissions -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.CHANGE_CONFIGURATION" />
+
+    <!-- System info -->
+    <uses-permission android:name="android.permission.READ_LOGS" />
+    <uses-permission android:name="android.permission.DUMP" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+
+    <!-- ADB/debug -->
+    <uses-permission android:name="android.permission.SET_DEBUG_APP" />
+
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:debuggable="true"
+        android:extractNativeLibs="true"
+        android:hardwareAccelerated="true"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme" >
+        <activity
+            android:name="com.deekshith.tvsettingspro.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="com.deekshith.tvsettingspro.ui.WifiActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.deekshith.tvsettingspro.ui.DisplaySoundActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.deekshith.tvsettingspro.ui.AppManagerActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.deekshith.tvsettingspro.ui.SystemInfoActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.deekshith.tvsettingspro.ui.NetworkTestActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.deekshith.tvsettingspro.ui.TerminalActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.deekshith.tvsettingspro.ui.DeveloperToolsActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.deekshith.tvsettingspro.ui.AdBlockerActivity"
+            android:exported="false" />
+
+        <!-- VPN Service - BIND_VPN_SERVICE permission is what makes it a real VPN -->
+        <service
+            android:name="com.deekshith.tvsettingspro.service.AdBlockVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE" >
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>

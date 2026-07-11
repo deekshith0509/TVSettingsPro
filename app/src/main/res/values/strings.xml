@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TV Settings Pro</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="display_sound">Display &amp; Sound</string>
+    <string name="app_manager">Apps</string>
+    <string name="system_info">System Info</string>
+    <string name="network_test">Network Test</string>
+    <string name="terminal">Terminal</string>
+    <string name="developer_tools">Developer</string>
+    <string name="ad_blocker">Ad Blocker</string>
+</resources>

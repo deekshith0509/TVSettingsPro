@@ -1,0 +1,372 @@
+package com.deekshith.tvsettingspro.service
+
+import android.content.Intent
+import android.net.VpnService
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.*
+import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * DNS-based ad blocker VPN service.
+ *
+ * Strategy: Creates a TUN interface, routes DNS (port 53) queries through it,
+ * rewrites DNS responses to NXDOMAIN for blocked domains. All other traffic
+ * passes through normally via the real network. Uses a local DNS proxy loop
+ * on 10.0.0.2 which intercepts port-53 UDP traffic and queries upstream DNS
+ * only for non-blocked domains.
+ *
+ * This is how Blokada/DNS66 work on non-rooted Android 5+.
+ */
+class AdBlockVpnService : VpnService() {
+
+    companion object {
+        const val TAG = "AdBlockVpn"
+        const val ACTION_START = "com.deekshith.tvsettingspro.VPN_START"
+        const val ACTION_STOP = "com.deekshith.tvsettingspro.VPN_STOP"
+        const val PREF_DNS = "vpn_dns"
+        const val PREF_ENABLED = "vpn_enabled"
+
+        // Upstream DNS to use for allowed queries
+        var upstreamDns = "94.140.14.14" // AdGuard by default
+
+        // Ad/tracking domains to block (returns NXDOMAIN)
+        val BLOCKED_DOMAINS = setOf(
+            // YouTube ads
+            "googlesyndication.com",
+            "doubleclick.net",
+            "googleadservices.com",
+            "ads.youtube.com",
+            "ad.youtube.com",
+            "advertising.youtube.com",
+            "ads.google.com",
+            "adservice.google.com",
+            "pagead2.googlesyndication.com",
+            "tpc.googlesyndication.com",
+            "www.googleadservices.com",
+            // Generic ad networks
+            "ads.twitter.com",
+            "analytics.twitter.com",
+            "connect.facebook.net",
+            "graph.facebook.com",
+            "an.facebook.com",
+            "analytics.facebook.com",
+            "ads.facebook.com",
+            "amazon-adsystem.com",
+            "aax.amazon-adsystem.com",
+            "mopub.com",
+            "admob.googleapis.com",
+            "pubads.g.doubleclick.net",
+            "googletagmanager.com",
+            "googletagservices.com",
+            "google-analytics.com",
+            "analytics.google.com",
+            "stats.g.doubleclick.net",
+            "cm.g.doubleclick.net",
+            // Trackers
+            "crashlytics.com",
+            "app-measurement.com",
+            "firebase.google.com",
+            // Proxyware (this TV's malware)
+            "proxypeer.com",
+            "n2.systems"
+        )
+
+        val blockedQueries = mutableListOf<String>()
+        var isRunning = AtomicBoolean(false)
+
+        fun isDomainBlocked(domain: String): Boolean {
+            val d = domain.lowercase().trimEnd('.')
+            return BLOCKED_DOMAINS.any { blocked ->
+                d == blocked || d.endsWith(".$blocked")
+            }
+        }
+    }
+
+    private var vpnInterface: ParcelFileDescriptor? = null
+    private var running = false
+    private var dnsThread: Thread? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopVpn()
+            return START_NOT_STICKY
+        }
+        upstreamDns = getSharedPreferences("tvsettings", MODE_PRIVATE)
+            .getString(PREF_DNS, "94.140.14.14") ?: "94.140.14.14"
+        startVpn()
+        return START_STICKY
+    }
+
+    private fun startVpn() {
+        try {
+            val builder = Builder()
+            builder.setSession("TV Ad Blocker")
+            // Minimal local network - only route DNS through VPN
+            builder.addAddress("10.0.0.1", 32)
+            // Route ALL traffic through VPN - this allows DNS interception for all apps
+            // We add a default route so all traffic goes through tun0
+            builder.addRoute("0.0.0.0", 0)
+            // DNS server on our local virtual address - all DNS queries come to us
+            builder.addDnsServer("10.0.0.2")
+            // Do NOT call addAllowedApplication - that restricts to one app.
+            // No allowed/disallowed = ALL apps route through VPN.
+            // We allow our own app to bypass so upstream DNS queries work.
+            builder.addDisallowedApplication(packageName)
+            // Set MTU to avoid ConnectivityService warning
+            builder.setMtu(1500)
+            builder.setBlocking(false)
+
+            vpnInterface = builder.establish()
+            if (vpnInterface == null) {
+                Log.e(TAG, "VPN establish() returned null - permission denied?")
+                return
+            }
+
+            running = true
+            isRunning.set(true)
+            Log.i(TAG, "VPN started, DNS interceptor on 10.0.0.2:53")
+
+            // Start DNS proxy thread
+            dnsThread = Thread({ runDnsProxy() }, "dns-proxy")
+            dnsThread!!.isDaemon = true
+            dnsThread!!.start()
+
+            getSharedPreferences("tvsettings", MODE_PRIVATE).edit()
+                .putBoolean(PREF_ENABLED, true).apply()
+
+        } catch (e: Exception) {
+            Log.e(TAG, "startVpn failed: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Reads DNS UDP packets from the TUN, filters blocked domains (returns
+     * NXDOMAIN), and forwards allowed queries to the real upstream DNS.
+     *
+     * Packet format: IPv4 UDP DNS. TUN gives us raw IP packets.
+     */
+    private fun runDnsProxy() {
+        val fd = vpnInterface?.fileDescriptor ?: return
+        val inStream = FileInputStream(fd)
+        val outStream = FileOutputStream(fd)
+        val pkt = ByteArray(32767)
+        val buf = ByteBuffer.wrap(pkt)
+
+        while (running) {
+            try {
+                val len = inStream.read(pkt)
+                if (len <= 0) { Thread.sleep(10); continue }
+
+                buf.limit(len)
+                buf.position(0)
+
+                // Parse IPv4 header (minimum 20 bytes)
+                if (len < 28) continue
+                val ipVer = (pkt[0].toInt() and 0xF0) shr 4
+                if (ipVer != 4) continue
+                val protocol = pkt[9].toInt() and 0xFF
+                if (protocol != 17) continue // not UDP
+
+                val ipHeaderLen = (pkt[0].toInt() and 0x0F) * 4
+                if (len < ipHeaderLen + 8) continue
+
+                // UDP header
+                val dstPort = ((pkt[ipHeaderLen + 2].toInt() and 0xFF) shl 8) or
+                              (pkt[ipHeaderLen + 3].toInt() and 0xFF)
+                if (dstPort != 53) continue // not DNS
+
+                val udpPayloadOffset = ipHeaderLen + 8
+                val udpPayloadLen = len - udpPayloadOffset
+                if (udpPayloadLen < 12) continue
+
+                val dnsPayload = pkt.copyOfRange(udpPayloadOffset, len)
+
+                // Parse DNS query domain
+                val domain = parseDnsQueryDomain(dnsPayload)
+                Log.d(TAG, "DNS query: $domain")
+
+                if (domain != null && isDomainBlocked(domain)) {
+                    Log.i(TAG, "BLOCKED: $domain")
+                    synchronized(blockedQueries) {
+                        blockedQueries.add(0, domain)
+                        if (blockedQueries.size > 50) blockedQueries.removeAt(50)
+                    }
+                    // Send NXDOMAIN response back
+                    val nxResp = buildNxDomainResponse(dnsPayload)
+                    val respPacket = buildIpUdpPacket(
+                        srcIp = byteArrayOf(10, 0, 0, 2),
+                        dstIp = byteArrayOf(10, 0, 0, 1),
+                        srcPort = 53,
+                        dstPort = extractSrcPort(pkt, ipHeaderLen),
+                        payload = nxResp
+                    )
+                    outStream.write(respPacket)
+                } else {
+                    // Forward to real upstream DNS and relay response
+                    try {
+                        val response = queryUpstreamDns(dnsPayload, upstreamDns)
+                        if (response != null) {
+                            val respPacket = buildIpUdpPacket(
+                                srcIp = byteArrayOf(10, 0, 0, 2),
+                                dstIp = byteArrayOf(10, 0, 0, 1),
+                                srcPort = 53,
+                                dstPort = extractSrcPort(pkt, ipHeaderLen),
+                                payload = response
+                            )
+                            outStream.write(respPacket)
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Upstream DNS error for $domain: ${e.message}")
+                    }
+                }
+            } catch (e: InterruptedException) {
+                break
+            } catch (e: Exception) {
+                if (running) Log.w(TAG, "DNS proxy error: ${e.message}")
+            }
+        }
+        Log.i(TAG, "DNS proxy thread exited")
+    }
+
+    private fun extractSrcPort(pkt: ByteArray, ipHeaderLen: Int): Int {
+        return ((pkt[ipHeaderLen].toInt() and 0xFF) shl 8) or
+               (pkt[ipHeaderLen + 1].toInt() and 0xFF)
+    }
+
+    private fun queryUpstreamDns(query: ByteArray, dnsServer: String): ByteArray? {
+        val socket = DatagramSocket()
+        socket.soTimeout = 3000
+        try {
+            val addr = InetAddress.getByName(dnsServer)
+            val sendPkt = DatagramPacket(query, query.size, addr, 53)
+            socket.send(sendPkt)
+            val recvBuf = ByteArray(4096)
+            val recvPkt = DatagramPacket(recvBuf, recvBuf.size)
+            socket.receive(recvPkt)
+            return recvBuf.copyOf(recvPkt.length)
+        } finally {
+            socket.close()
+        }
+    }
+
+    /**
+     * Parse the first question domain from a DNS message.
+     * DNS message layout: 12-byte header, then question section.
+     * Each label: 1 byte length + label bytes. 0x00 = end.
+     */
+    private fun parseDnsQueryDomain(dns: ByteArray): String? {
+        if (dns.size < 12) return null
+        val sb = StringBuilder()
+        var i = 12 // skip header
+        while (i < dns.size) {
+            val labelLen = dns[i].toInt() and 0xFF
+            if (labelLen == 0) break
+            if (labelLen > 63 || i + labelLen >= dns.size) return null
+            if (sb.isNotEmpty()) sb.append('.')
+            sb.append(String(dns, i + 1, labelLen, Charsets.US_ASCII))
+            i += labelLen + 1
+        }
+        return if (sb.isEmpty()) null else sb.toString()
+    }
+
+    /**
+     * Build a DNS NXDOMAIN response for the given query.
+     * Copies the query ID, sets QR=1 RCODE=3 (NXDOMAIN), AA=1.
+     */
+    private fun buildNxDomainResponse(query: ByteArray): ByteArray {
+        if (query.size < 12) return query
+        val resp = query.copyOf()
+        // Byte 2-3: Flags. Set QR=1 (response), AA=1, RCODE=3 (NXDOMAIN)
+        resp[2] = 0x85.toByte() // QR=1, Opcode=0, AA=1, TC=0, RD=1
+        resp[3] = 0x83.toByte() // RA=1, Z=0, RCODE=3
+        // Zero out answer/authority/additional counts
+        resp[6] = 0; resp[7] = 0 // ANCOUNT = 0
+        resp[8] = 0; resp[9] = 0 // NSCOUNT = 0
+        resp[10] = 0; resp[11] = 0 // ARCOUNT = 0
+        return resp
+    }
+
+    /**
+     * Wrap a UDP payload in a minimal IPv4+UDP packet for writing to TUN.
+     */
+    private fun buildIpUdpPacket(
+        srcIp: ByteArray, dstIp: ByteArray,
+        srcPort: Int, dstPort: Int,
+        payload: ByteArray
+    ): ByteArray {
+        val udpLen = 8 + payload.size
+        val ipLen = 20 + udpLen
+        val pkt = ByteArray(ipLen)
+
+        // IPv4 header
+        pkt[0] = 0x45.toByte()  // Version=4, IHL=5
+        pkt[1] = 0              // DSCP/ECN
+        pkt[2] = (ipLen shr 8).toByte()
+        pkt[3] = (ipLen and 0xFF).toByte()
+        pkt[4] = 0; pkt[5] = 1  // ID
+        pkt[6] = 0; pkt[7] = 0  // Flags/Fragment
+        pkt[8] = 64             // TTL
+        pkt[9] = 17             // Protocol UDP
+        pkt[10] = 0; pkt[11] = 0 // Checksum (fill later)
+        System.arraycopy(srcIp, 0, pkt, 12, 4)
+        System.arraycopy(dstIp, 0, pkt, 16, 4)
+        pkt[12] = srcIp[0]; pkt[13] = srcIp[1]; pkt[14] = srcIp[2]; pkt[15] = srcIp[3]
+        pkt[16] = dstIp[0]; pkt[17] = dstIp[1]; pkt[18] = dstIp[2]; pkt[19] = dstIp[3]
+
+        // IPv4 checksum
+        val ipCsum = ipChecksum(pkt, 0, 20)
+        pkt[10] = (ipCsum shr 8).toByte()
+        pkt[11] = (ipCsum and 0xFF).toByte()
+
+        // UDP header
+        pkt[20] = (srcPort shr 8).toByte()
+        pkt[21] = (srcPort and 0xFF).toByte()
+        pkt[22] = (dstPort shr 8).toByte()
+        pkt[23] = (dstPort and 0xFF).toByte()
+        pkt[24] = (udpLen shr 8).toByte()
+        pkt[25] = (udpLen and 0xFF).toByte()
+        pkt[26] = 0; pkt[27] = 0 // UDP checksum (optional for IPv4)
+
+        // Payload
+        System.arraycopy(payload, 0, pkt, 28, payload.size)
+        return pkt
+    }
+
+    private fun ipChecksum(buf: ByteArray, offset: Int, len: Int): Int {
+        var sum = 0
+        var i = offset
+        while (i < offset + len - 1) {
+            sum += ((buf[i].toInt() and 0xFF) shl 8) or (buf[i + 1].toInt() and 0xFF)
+            i += 2
+        }
+        if ((len and 1) != 0) sum += (buf[offset + len - 1].toInt() and 0xFF) shl 8
+        while (sum shr 16 != 0) sum = (sum and 0xFFFF) + (sum shr 16)
+        return sum.inv() and 0xFFFF
+    }
+
+    private fun stopVpn() {
+        running = false
+        isRunning.set(false)
+        dnsThread?.interrupt()
+        dnsThread = null
+        try { vpnInterface?.close() } catch (e: Exception) { }
+        vpnInterface = null
+        getSharedPreferences("tvsettings", MODE_PRIVATE).edit()
+            .putBoolean(PREF_ENABLED, false).apply()
+        stopSelf()
+        Log.i(TAG, "VPN stopped")
+    }
+
+    override fun onRevoke() {
+        stopVpn()
+    }
+
+    override fun onDestroy() {
+        stopVpn()
+        super.onDestroy()
+    }
+}
