@@ -17,7 +17,7 @@ class AdBlockerActivity : BaseSettingsActivity() {
 
     companion object { const val VPN_REQ = 100 }
 
-    override fun screenTitle() = "Ad Blocker"
+    override fun screenTitle() = "Privacy Guard"
 
     override fun onBuildContent() {
         buildList()
@@ -44,9 +44,14 @@ class AdBlockerActivity : BaseSettingsActivity() {
 
         items += SettingsItem.Header("Status")
         items += SettingsItem.Row(
-            "Ad Blocker",
-            if (running) "ON — Blocking ads" else "OFF",
+            "Privacy Guard",
+            if (running) "ON — blocking trackers & proxyware" else "OFF",
             "toggle"
+        )
+        items += SettingsItem.Row(
+            "What it does",
+            "Blocks ad/tracker/proxyware domains network-wide. YouTube ads: use SmartTube.",
+            null
         )
         items += SettingsItem.Row("DNS Server", dns, null)
         items += SettingsItem.Row("Block rules", "${AdBlockVpnService.ruleCount()} domains", null)
