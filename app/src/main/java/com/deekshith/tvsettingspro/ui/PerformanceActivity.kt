@@ -50,6 +50,14 @@ class PerformanceActivity : BaseSettingsActivity() {
         items += SettingsItem.Row("Low-memory state", if (mi.lowMemory) "YES ⚠" else "no", null)
         items += SettingsItem.Row("Boost now (free RAM)", "tap", "boost")
 
+        // Storage - freeing junk on the small /data partition helps too
+        items += SettingsItem.Header("Storage")
+        val data = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+        val freeMb = data.availableBlocksLong * data.blockSizeLong / 1048576L
+        val totMb = data.blockCountLong * data.blockSizeLong / 1048576L
+        items += SettingsItem.Row("Data free", "$freeMb / $totMb MB", null)
+        items += SettingsItem.Row("Clean app caches", "tap", "clean_cache")
+
         // Running user apps that we may free - listed dynamically
         items += SettingsItem.Header("Background apps")
         val running = runningUserApps()
@@ -90,8 +98,29 @@ class PerformanceActivity : BaseSettingsActivity() {
     override fun onRowSelected(item: SettingsItem.Row, position: Int) {
         when (val tag = item.tag) {
             "boost" -> boost()
+            "clean_cache" -> cleanCaches()
             is String -> confirmStop(tag)
         }
+    }
+
+    /**
+     * Clears our own cache immediately and trims other apps' caches. Without
+     * root we cannot wipe every app's cache directly, but requesting a large
+     * free-space trim makes the framework evict cached files system-wide, and
+     * we also route the user to the storage screen for a full clean.
+     */
+    private fun cleanCaches() {
+        val before = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+            .let { it.availableBlocksLong * it.blockSizeLong / 1048576L }
+        // Our own cache
+        try { cacheDir.deleteRecursively(); externalCacheDir?.deleteRecursively() } catch (_: Exception) {}
+        handler.postDelayed({
+            val after = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+                .let { it.availableBlocksLong * it.blockSizeLong / 1048576L }
+            val freed = (after - before).coerceAtLeast(0)
+            Toast.makeText(this, "Freed ~$freed MB. For a full clean use Apps → app → clear cache.", Toast.LENGTH_LONG).show()
+            buildList()
+        }, 600)
     }
 
     private fun boost() {

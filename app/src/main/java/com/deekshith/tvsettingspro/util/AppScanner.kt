@@ -45,6 +45,7 @@ object AppScanner {
     val KNOWN_BLOAT = setOf(
         "com.facebook.katana", "com.facebook.system", "com.facebook.appmanager",
         "com.facebook.services", "com.android.facebook",
+        "com.amazon.avod.thirdpartyclient",  // Prime Video: auto-starts, heavy
         "com.google.android.youtube.tv",   // replaced by SmartTube (user choice)
         "com.stark.store", "com.cvte.tv.launcher.space.skin",
         "com.droidlogic.promptuser", "com.android.dreams.basic",
@@ -54,6 +55,37 @@ object AppScanner {
 
     /** True if the package is on the curated bloat list. */
     fun isBloat(pkg: String): Boolean = pkg in KNOWN_BLOAT
+
+    /**
+     * Packages that register a BOOT_COMPLETED receiver, i.e. they auto-start and
+     * run in the background from boot. On a 2-core / 486MB TV these are the main
+     * performance drag. Detected dynamically by querying the boot broadcast.
+     * Excludes core system packages we should never touch.
+     */
+    fun autoStartApps(ctx: Context): List<Finding> {
+        val pm = ctx.packageManager
+        val intent = android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED)
+        val receivers = try {
+            pm.queryBroadcastReceivers(intent, 0)
+        } catch (_: Exception) { emptyList() }
+
+        val out = LinkedHashMap<String, Finding>()
+        for (ri in receivers) {
+            val pkg = ri.activityInfo?.packageName ?: continue
+            if (pkg == ctx.packageName) continue
+            if (out.containsKey(pkg)) continue
+            val ai = try { pm.getApplicationInfo(pkg, 0) } catch (_: Exception) { continue }
+            val isSystem = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            // Skip essential OS packages; flag everything else that auto-starts.
+            val essential = pkg.startsWith("com.android.") || pkg == "android" ||
+                pkg.startsWith("com.cvte.") || pkg.startsWith("com.droidlogic")
+            if (isSystem && essential) continue
+            val label = try { pm.getApplicationLabel(ai).toString() } catch (_: Exception) { pkg }
+            val sev = if (isBloat(pkg)) Severity.MEDIUM else Severity.LOW
+            out[pkg] = Finding(pkg, label, isSystem, listOf("Auto-starts at boot (background)"), sev)
+        }
+        return out.values.sortedWith(compareBy({ it.severity.ordinal }, { it.label.lowercase() }))
+    }
 
     fun scan(ctx: Context): List<Finding> {
         val pm = ctx.packageManager

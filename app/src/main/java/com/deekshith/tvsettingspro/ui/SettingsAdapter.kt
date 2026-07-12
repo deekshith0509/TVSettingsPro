@@ -37,6 +37,9 @@ class SettingsAdapter(
         is SettingsItem.Header -> TYPE_HEADER
         is SettingsItem.Row    -> TYPE_ROW
     }
+    // Headers must be non-selectable/non-focusable. ListView only honours
+    // isEnabled(pos) when areAllItemsEnabled() returns false.
+    override fun areAllItemsEnabled() = false
     override fun isEnabled(pos: Int) = items[pos] is SettingsItem.Row
 
     fun update(newItems: List<SettingsItem>) {
