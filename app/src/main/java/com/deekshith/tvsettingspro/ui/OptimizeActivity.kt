@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.widget.Toast
+import com.deekshith.tvsettingspro.util.AnimationController
 import com.deekshith.tvsettingspro.util.AppScanner
 import com.deekshith.tvsettingspro.util.SettingsEngine
 
@@ -92,9 +93,7 @@ class OptimizeActivity : BaseSettingsActivity() {
 
         // 1. Animations
         if (SettingsEngine.canWriteSecure(this)) {
-            listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale").forEach {
-                SettingsEngine.put(this, SettingsEngine.Table.GLOBAL, it, "0")
-            }
+            AnimationController.setAll(this, 0f)
             steps.append("Animations off (0x); ")
         } else {
             steps.append("Animations skipped (no grant); ")
@@ -138,13 +137,11 @@ class OptimizeActivity : BaseSettingsActivity() {
             return
         }
         val labels = arrayOf("Off (fastest)", "0.5x", "1x (default)")
-        val vals = arrayOf("0", "0.5", "1")
+        val vals = arrayOf(0f, 0.5f, 1f)
         AlertDialog.Builder(this)
             .setTitle("Animation scale")
             .setItems(labels) { _, i ->
-                listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale").forEach {
-                    SettingsEngine.put(this, SettingsEngine.Table.GLOBAL, it, vals[i])
-                }
+                AnimationController.setAll(this, vals[i])
                 Toast.makeText(this, "Animations: ${labels[i]}", Toast.LENGTH_SHORT).show()
                 buildList()
             }.show()

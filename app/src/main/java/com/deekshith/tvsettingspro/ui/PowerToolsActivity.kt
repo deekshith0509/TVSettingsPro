@@ -110,13 +110,11 @@ class PowerToolsActivity : BaseSettingsActivity() {
     private fun pickAnimScale() {
         if (!secureOn()) { showGrantCommand(); return }
         val labels = arrayOf("Off (0x)", "0.5x", "1x", "1.5x", "2x")
-        val vals = arrayOf("0", "0.5", "1", "1.5", "2")
+        val vals = arrayOf(0f, 0.5f, 1f, 1.5f, 2f)
         AlertDialog.Builder(this)
             .setTitle("Animation scale (all 3)")
             .setItems(labels) { _, i ->
-                listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale").forEach {
-                    SettingsEngine.put(this, SettingsEngine.Table.GLOBAL, it, vals[i])
-                }
+                com.deekshith.tvsettingspro.util.AnimationController.setAll(this, vals[i])
                 Toast.makeText(this, "Animations: ${labels[i]}", Toast.LENGTH_SHORT).show()
                 buildList()
             }.show()
