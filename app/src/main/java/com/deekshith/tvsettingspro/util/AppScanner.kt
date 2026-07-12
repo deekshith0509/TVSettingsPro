@@ -39,6 +39,22 @@ object AppScanner {
     private val MINER_KEYWORDS = listOf("miner", "coinhive", "xmrig", "cryptonight")
     private val ADWARE_KEYWORDS = listOf("adware", "adsdk", "popads")
 
+    // Curated bloat commonly preinstalled on cheap Amlogic/CVTE Android TVs.
+    // These are safe to remove for a leaner box (all reversible via
+    // `pm install-existing <pkg>`), but we never auto-remove: we only flag.
+    val KNOWN_BLOAT = setOf(
+        "com.facebook.katana", "com.facebook.system", "com.facebook.appmanager",
+        "com.facebook.services", "com.android.facebook",
+        "com.google.android.youtube.tv",   // replaced by SmartTube (user choice)
+        "com.stark.store", "com.cvte.tv.launcher.space.skin",
+        "com.droidlogic.promptuser", "com.android.dreams.basic",
+        "com.android.wallpaper.holospiral", "com.android.email",
+        "com.svox.pico", "com.android.bluetoothmidiservice"
+    )
+
+    /** True if the package is on the curated bloat list. */
+    fun isBloat(pkg: String): Boolean = pkg in KNOWN_BLOAT
+
     fun scan(ctx: Context): List<Finding> {
         val pm = ctx.packageManager
         val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)

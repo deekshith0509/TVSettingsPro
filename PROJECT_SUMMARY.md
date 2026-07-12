@@ -1,218 +1,101 @@
-# TV Settings Pro - Complete System Settings Replacement
+# TV Settings Pro - Advanced Toolbox for Low-End Android TV
 
-**Built for**: CVTE 920L Android TV (Android 5.1.1, ARM, 486MB RAM)
-**Build Status**: Source complete, requires Android Studio or gradlew to compile
+**Target device (verified live via ADB):**
+- CVTE / **Amlogic `txhd`** platform, model `SMART_TV` (`r34a5`)
+- **Android 5.1.1** (API 22), aarch64, armeabi-v7a
+- **486 MB RAM**, 2 cores, 1280x720 @ 160 dpi
+- **SELinux: Disabled**, no root, `/system` read-only
 
-## What This App Does
+This app is a settings replacement + power toolbox tuned specifically for a
+weak, old Android TV whose main jobs are **YouTube** and **USB video playback**.
 
-A comprehensive settings replacement that gives you FULL control over your Android TV:
+## Design philosophy
 
-### ✅ Core Features Implemented
+- **No root.** Everything works within the framework, using a single optional,
+  reversible ADB permission grant for elevated features.
+- **Lightweight.** Avoids heavy WebView/players; uses native framework widgets
+  (ListView, VideoView) so it runs in the tight RAM budget.
+- **Dynamic.** Reads live device state (network, packages, storage, settings) at
+  runtime instead of hardcoding anything.
+- **Honest.** Where a capability is not possible without root, the app surfaces
+  the exact reversible ADB command instead of pretending.
 
-1. **WiFi Management** (`WifiDetailActivity.kt`)
-   - Scan networks
-   - Connect with password
-   - Show signal strength, IP, MAC, speed
-   - Forget all networks
-   - Real-time connection status
+## Features
 
-2. **Display & Sound** (`DisplayAndSoundActivity.kt`)
-   - Brightness control (with live preview)
-   - Volume controls (Music, Alarm, Notification, System)
-   - Auto-rotate toggle
-   - Screen timeout settings
+### YouTube (ad-free) — `YouTubeHubActivity`
+The stock YouTube TV app has ads and no SponsorBlock; a non-rooted device cannot
+patch it. So this hub installs and launches **SmartTube** (native Android-TV
+client with built-in ad-block + SponsorBlock):
+- Detects any installed SmartTube-family client dynamically
+- Downloads the correct-ABI APK from GitHub (with a bundled modern root-CA
+  trust store, because the 2020 device CA store no longer trusts GitHub TLS)
+- Hands the APK to the system installer, then auto-deletes it once installed
+- One-tap sign-in handoff and settings shortcut
 
-3. **App Manager** (`AppManagerActivity.kt`)
-   - List all apps (system + user)
-   - Filter by type/status
-   - Search apps
-   - View app sizes
-   - Open/uninstall/force stop
-   - Shows package names
+### USB Media — `MediaBrowserActivity` + `VideoPlayerActivity`
+The TV ships without a usable video player. This adds one:
+- Detects mounted volumes dynamically (USB at `/storage/udisk`, internal, etc.),
+  resolving symlinks so internal storage is never mislabeled as USB
+- Browses folders, lists video / audio / images
+- Built-in `VideoView` player: hardware-decoded, D-pad transport (play/pause,
+  ±10 s seek), status HUD, and per-file resume
 
-4. **System Info** (`SystemInfoActivity.kt`)
-   - Device model, manufacturer, Android version
-   - CPU info (cores, architecture)
-   - Memory (total/used/free)
-   - Storage (internal/system)
-   - Network interfaces with IPs/MACs
-   - Kernel version
-   - Serial number, build info
+### Power Tools — `PowerToolsActivity` + `SecureSettingsEditorActivity`
+The elevated core. On this SELinux-off 5.1.1 box, one reversible command:
+```
+adb shell pm grant com.deekshith.tvsettingspro android.permission.WRITE_SECURE_SETTINGS
+```
+persists across reboot and unlocks system-wide control with no root:
+- Grant Center: shows grant status + copyable command
+- Toggles: ADB debugging, stay-awake, show-touches, pointer, animation scale
+- **Settings Editor**: enumerates EVERY key in the Global (63) / Secure (42) /
+  System (47) tables live via ContentResolver, with search + edit-any-key +
+  write-arbitrary-key
 
-5. **Network Test** (`NetworkTestActivity.kt`)
-   - Ping test (8.8.8.8)
-   - DNS lookup speed
-   - Download speed test (real Mbps measurement)
+### Debloat — `DebloatActivity`
+- Flags curated bloat preinstalled on cheap TV boxes (Facebook, extra stores, …)
+- User apps: uninstall in-app
+- System apps: provides the reversible `pm uninstall --user 0 <pkg>` command
+  (verified working) plus the exact `pm install -r <apk>` restore command
 
-6. **Terminal** (`TerminalActivity.kt`)
-   - Execute shell commands
-   - Quick command buttons (ps, df, ifconfig, getprop, etc.)
-   - Command history
-   - Real-time output
+### Privacy / Ad Blocker — `AdBlockerActivity` + `AdBlockVpnService`
+DNS-based blocker (no root) via a local VpnService DNS proxy:
+- 86 built-in ad/tracker/proxyware rules + user-addable custom domains
+- Blocks trackers and proxyware app-wide (its real value); note that YouTube
+  in-stream ads are handled by SmartTube, not DNS
+- Live blocked-count, auto-start after boot
 
-7. **Developer Tools** (`DeveloperToolsActivity.kt`)
-   - Enable developer options programmatically
-   - Stay awake toggle
-   - Show touches/pointer location
-   - Animation scale control (0.0x - 2.0x)
-   - Live logcat viewer with start/stop
+### Performance — `PerformanceActivity`
+- Live RAM usage, one-tap free-RAM boost, per-app background killer
 
-8. **Ad Blocker** (`AdBlockerActivity.kt`) ⭐
-   - DNS-based ad blocking (NO ROOT NEEDED)
-   - AdGuard, Cloudflare, Quad9, NextDNS options
-   - YouTube ad blocking instructions
-   - Test ad blocking functionality
-   - Shows current DNS servers
-   - Links to modded YouTube apps (Vanced, NewPipe, Smart YouTube TV)
-   - Detects if ad-blocking DNS is already active
+### Also
+- **Wi-Fi**: live status + gateway/DNS/netmask, real programmatic connect (API 22)
+- **Display & Sound**, **System Info** (live interfaces), **Network Test**
+  (dynamic gateway/DNS), **Terminal**, **Developer Tools** (dynamic suspicious-app
+  scanner replacing the old hardcoded list)
 
-### 📱 All Activities
+## Architecture notes
 
-- `MainActivity` - Grid launcher with all features
-- `WifiDetailActivity` - Full WiFi manager
-- `DisplayAndSoundActivity` - Brightness + volume
-- `AppManagerActivity` - App list + manager
-- `SystemInfoActivity` - Device specs
-- `NetworkTestActivity` - Speed tests
-- `TerminalActivity` - Shell access
-- `DeveloperToolsActivity` - Dev options + logcat
-- `AdBlockerActivity` - Block YouTube/web ads
+- `util/NetworkUtils` — dynamic gateway/DNS/interface detection
+- `util/AppScanner` — heuristic proxyware/bloat scanner
+- `util/SettingsEngine` — read/write + full enumeration of all 3 settings tables
+- `util/MediaScanner` — storage-volume discovery (API 22 safe)
+- `util/TlsCompat` — merged system + bundled-root trust manager for old CA store
+- All UI extends `BaseSettingsActivity` (D-pad-first ListView pattern)
 
-### 🎨 UI Features
-
-- Dark theme optimized for TV
-- Landscape orientation locked
-- Android TV Leanback support
-- Large touch targets for D-pad
-- Material Design cards
-- Real-time updates
-
-### 🔐 Permissions Used
-
-- WiFi control & scanning
-- Network state
-- Location (for WiFi scan on Android 6+)
-- Bluetooth
-- Write settings
-- Storage read/write
-- Read phone state
-- Query/delete packages
-- Internet
-
-### 📦 Dependencies
-
-- AndroidX Core, AppCompat, Material
-- Leanback (TV support)
-- Kotlin Coroutines
-- RecyclerView, CardView
-- Lifecycle ViewModel
-
-## How to Build
-
-### Method 1: Android Studio (Recommended)
-1. Open project in Android Studio
-2. Sync Gradle
-3. Build → Build APK
-4. APK in `app/build/outputs/apk/debug/`
-
-### Method 2: Command Line
+## Build & deploy
 ```bash
-./gradlew assembleDebug
+./gradlew assembleDebug --offline
+adb connect <TV-IP>:5555
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+# optional, once, for Power Tools:
+adb shell pm grant com.deekshith.tvsettingspro android.permission.WRITE_SECURE_SETTINGS
 ```
 
-### Method 3: Direct ADB Install (if APK exists)
-```bash
-adb connect 192.168.1.11:5555
-adb install -r app-debug.apk
-```
-
-## Installation on TV
-
-1. Enable "Unknown sources" in TV settings
-2. Transfer APK via:
-   - USB drive
-   - `adb install`
-   - File sharing app
-3. Install with package installer
-4. Grant permissions when prompted
-
-## Testing Checklist
-
-- [ ] WiFi scanning works
-- [ ] WiFi password connect works
-- [ ] Brightness control works
-- [ ] Volume sliders work
-- [ ] App list loads
-- [ ] System info displays correctly
-- [ ] Network test completes
-- [ ] Terminal executes commands
-- [ ] Dev options toggle
-- [ ] Logcat starts/stops
-- [ ] Ad blocker DNS instructions show
-- [ ] Ad blocking test runs
-
-## Known Limitations (No Root)
-
-- Cannot modify `/system/etc/hosts` for ad blocking
-- Cannot enable USB debugging programmatically
-- Cannot disable system apps
-- DNS must be set manually in WiFi settings
-
-## Ad Blocking How-To
-
-The Ad Blocker feature provides:
-
-1. **DNS Method** (works immediately):
-   - Tap "Setup DNS Blocking"
-   - Choose AdGuard DNS or similar
-   - Follow manual instructions to set DNS in WiFi settings
-   - Blocks YouTube ads, website ads, app ads
-
-2. **YouTube Mod Apps**:
-   - Links to YouTube Vanced
-   - Links to NewPipe
-   - Links to Smart YouTube TV
-   - 100% ad-free with these mods
-
-3. **Test Blocking**:
-   - Tests googlesyndication.com, doubleclick.net, etc.
-   - Shows which ad domains are blocked
-
-## File Structure
-
-```
-app/src/main/
-├── AndroidManifest.xml
-├── java/com/deekshith/tvsettingspro/
-│   ├── MainActivity.kt
-│   ├── models/
-│   │   ├── AppInfo.kt
-│   │   └── SettingItem.kt
-│   └── ui/
-│       ├── AdBlockerActivity.kt
-│       ├── AppManagerActivity.kt
-│       ├── DeveloperToolsActivity.kt
-│       ├── DisplayAndSoundActivity.kt
-│       ├── NetworkTestActivity.kt
-│       ├── SettingsAdapter.kt
-│       ├── SystemInfoActivity.kt
-│       ├── TerminalActivity.kt
-│       └── WifiDetailActivity.kt
-└── res/
-    ├── layout/ (12 XML files)
-    ├── values/
-    │   ├── strings.xml
-    │   └── themes.xml
-    ├── drawable/ (22 icon files)
-    └── mipmap-*/ic_launcher.xml
-```
-
-## Next Steps
-
-1. Build the APK in Android Studio
-2. Install on your TV
-3. Grant all permissions
-4. Test each feature
-5. Set up DNS-based ad blocking for YouTube
-
-This app gives you complete control without needing root access!
+## Verified on device (via ADB)
+- SmartTube download → install → launch (25 MB APK, TLS trust bundle worked)
+- WRITE_SECURE_SETTINGS grant persists across reboot; System + Global writes land
+- Full settings enumeration (63/42/47 keys) with live values
+- USB media browser lists internal storage; VideoView playback confirmed (HUD 0:03/0:30)
+- DNS blocker blocks doubleclick / criteo / taboola / adnxs live
+- `pm uninstall --user 0` + `pm install -r` debloat cycle (reversible) confirmed

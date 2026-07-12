@@ -29,6 +29,7 @@ class MainActivity : Activity() {
         Tile("W",  0xFF1565C0.toInt(), "Wi-Fi",          WifiActivity::class.java),
         Tile("D",  0xFF6A1B9A.toInt(), "Display & Sound", DisplaySoundActivity::class.java),
         Tile("A",  0xFF2E7D32.toInt(), "Apps",            AppManagerActivity::class.java),
+        Tile("DB", 0xFF5D4037.toInt(), "Debloat",         DebloatActivity::class.java),
         Tile("PW", 0xFF283593.toInt(), "Power Tools",     PowerToolsActivity::class.java),
         Tile("PB", 0xFF00695C.toInt(), "Performance",     PerformanceActivity::class.java),
         Tile("SI", 0xFF00838F.toInt(), "System Info",     SystemInfoActivity::class.java),

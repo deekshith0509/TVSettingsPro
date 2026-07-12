@@ -81,6 +81,7 @@
         <activity android:name=".ui.PowerToolsActivity" android:exported="true" />
         <activity android:name=".ui.SecureSettingsEditorActivity" android:exported="true" />
         <activity android:name=".ui.MediaBrowserActivity" android:exported="true" />
+        <activity android:name=".ui.DebloatActivity" android:exported="true" />
         <activity
             android:name=".ui.VideoPlayerActivity"
             android:exported="true"
