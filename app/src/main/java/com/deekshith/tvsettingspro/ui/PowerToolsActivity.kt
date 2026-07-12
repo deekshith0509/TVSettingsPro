@@ -56,8 +56,10 @@ class PowerToolsActivity : BaseSettingsActivity() {
 
         // These require the grant; show live values so it's obvious they work.
         items += SettingsItem.Header("System Toggles  ${if (granted) "" else "(needs grant)"}")
+        items += SettingsItem.Row("Never sleep (display timeout)", neverSleepLabel(), "never_sleep")
         items += toggleRow("ADB debugging", SettingsEngine.Table.GLOBAL, "adb_enabled", "t_adb")
         items += toggleRow("Stay awake while charging", SettingsEngine.Table.GLOBAL, "stay_on_while_plugged_in", "t_stayawake", onValue = "7")
+        items += toggleRow("HDMI-CEC control", SettingsEngine.Table.GLOBAL, "hdmi_control_enabled", "t_cec")
         items += toggleRow("Show touches", SettingsEngine.Table.SYSTEM, "show_touches", "t_touches")
         items += toggleRow("Pointer location overlay", SettingsEngine.Table.SYSTEM, "pointer_location", "t_pointer")
         items += SettingsItem.Row("Animation scale", animScaleLabel(), "anim_scale")
@@ -68,6 +70,17 @@ class PowerToolsActivity : BaseSettingsActivity() {
 
         adapter.update(items)
         setToolbarInfo(if (granted) "unlocked" else "locked")
+    }
+
+    private fun neverSleepLabel(): String {
+        val v = SettingsEngine.get(this, SettingsEngine.Table.SYSTEM, "screen_off_timeout")?.toLongOrNull() ?: -1
+        return when {
+            v < 0 -> "—"
+            v >= Int.MAX_VALUE.toLong() -> "NEVER"
+            v >= 3600000 -> "${v / 3600000}h"
+            v >= 60000 -> "${v / 60000}m"
+            else -> "${v / 1000}s"
+        }
     }
 
     private fun toggleRow(
@@ -91,8 +104,22 @@ class PowerToolsActivity : BaseSettingsActivity() {
             "editor" -> startActivity(android.content.Intent(this, SecureSettingsEditorActivity::class.java))
             "anim_scale" -> pickAnimScale()
             "adb_wifi" -> enableAdbWifi()
+            "never_sleep" -> pickSleepTimeout()
             is ToggleSpec -> doToggle(tag)
         }
+    }
+
+    private fun pickSleepTimeout() {
+        val labels = arrayOf("Never (recommended)", "30 min", "10 min", "5 min", "1 min", "30 sec")
+        val ms = longArrayOf(Int.MAX_VALUE.toLong(), 1800000, 600000, 300000, 60000, 30000)
+        AlertDialog.Builder(this)
+            .setTitle("Display sleep timeout")
+            .setItems(labels) { _, i ->
+                // screen_off_timeout is a System-table int; WRITE_SETTINGS covers it.
+                val ok = SettingsEngine.put(this, SettingsEngine.Table.SYSTEM, "screen_off_timeout", ms[i].toString())
+                Toast.makeText(this, if (ok) "Sleep: ${labels[i]}" else "Failed (need WRITE_SETTINGS)", Toast.LENGTH_SHORT).show()
+                buildList()
+            }.show()
     }
 
     private fun doToggle(spec: ToggleSpec) {
