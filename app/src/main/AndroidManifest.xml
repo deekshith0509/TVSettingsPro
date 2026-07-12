@@ -49,11 +49,6 @@
     <uses-permission android:name="android.permission.SET_ANIMATION_SCALE" />
     <uses-permission android:name="android.permission.REBOOT" />
 
-    <!-- DroidLogic system_control service (video picture/PQ). Signature-level;
-         on this SELinux-off build we attempt a one-time pm grant, else the
-         Picture screen reports unsupported. -->
-    <uses-permission android:name="droidlogic.permission.SYSTEM_CONTROL" />
-
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
@@ -92,7 +87,6 @@
         <activity android:name=".ui.BackupActivity" android:exported="true" />
         <activity android:name=".ui.OptimizeActivity" android:exported="true" />
         <activity android:name=".ui.AutoStartActivity" android:exported="true" />
-        <activity android:name=".ui.PictureActivity" android:exported="true" />
         <activity
             android:name=".ui.VideoPlayerActivity"
             android:exported="true"

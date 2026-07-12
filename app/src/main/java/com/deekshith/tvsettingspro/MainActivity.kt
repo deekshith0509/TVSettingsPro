@@ -29,7 +29,6 @@ class MainActivity : Activity() {
         Tile("PG", 0xFFB71C1C.toInt(), "Privacy Guard",   AdBlockerActivity::class.java),
         Tile("W",  0xFF1565C0.toInt(), "Wi-Fi",          WifiActivity::class.java),
         Tile("D",  0xFF6A1B9A.toInt(), "Display & Sound", DisplaySoundActivity::class.java),
-        Tile("PC", 0xFFAD1457.toInt(), "Picture / Colour", PictureActivity::class.java),
         Tile("A",  0xFF2E7D32.toInt(), "Apps",            AppManagerActivity::class.java),
         Tile("DB", 0xFF5D4037.toInt(), "Debloat",         DebloatActivity::class.java),
         Tile("AS", 0xFF455A64.toInt(), "Auto-start Mgr",  AutoStartActivity::class.java),
