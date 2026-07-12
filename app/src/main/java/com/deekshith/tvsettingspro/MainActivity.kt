@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     )
 
     private val tiles = listOf(
+        Tile("⚡", 0xFFF9A825.toInt(), "Optimize this TV", OptimizeActivity::class.java),
         Tile("YT", 0xFFC62828.toInt(), "YouTube (ad-free)", YouTubeHubActivity::class.java),
         Tile("US", 0xFF00838F.toInt(), "USB Media",        MediaBrowserActivity::class.java),
         Tile("PG", 0xFFB71C1C.toInt(), "Privacy Guard",   AdBlockerActivity::class.java),
@@ -30,6 +31,7 @@ class MainActivity : Activity() {
         Tile("D",  0xFF6A1B9A.toInt(), "Display & Sound", DisplaySoundActivity::class.java),
         Tile("A",  0xFF2E7D32.toInt(), "Apps",            AppManagerActivity::class.java),
         Tile("DB", 0xFF5D4037.toInt(), "Debloat",         DebloatActivity::class.java),
+        Tile("AS", 0xFF455A64.toInt(), "Auto-start Mgr",  AutoStartActivity::class.java),
         Tile("PW", 0xFF283593.toInt(), "Power Tools",     PowerToolsActivity::class.java),
         Tile("HW", 0xFF455A64.toInt(), "Hardware & Display", HardwareActivity::class.java),
         Tile("BK", 0xFF6D4C41.toInt(), "Backup & Restore", BackupActivity::class.java),

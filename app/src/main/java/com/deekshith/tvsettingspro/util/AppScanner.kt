@@ -56,6 +56,23 @@ object AppScanner {
     /** True if the package is on the curated bloat list. */
     fun isBloat(pkg: String): Boolean = pkg in KNOWN_BLOAT
 
+    data class AutoStart(
+        val packageName: String,
+        val label: String,
+        val isSystem: Boolean,
+        val isBloat: Boolean
+    )
+
+    /**
+     * Apps that auto-start at boot, as typed rows for the Auto-start manager.
+     * Same detection as [autoStartApps] but returns lighter [AutoStart] rows.
+     */
+    fun autoStartList(ctx: Context): List<AutoStart> {
+        return autoStartApps(ctx).map {
+            AutoStart(it.packageName, it.label, it.isSystem, isBloat(it.packageName))
+        }
+    }
+
     /**
      * Packages that register a BOOT_COMPLETED receiver, i.e. they auto-start and
      * run in the background from boot. On a 2-core / 486MB TV these are the main
