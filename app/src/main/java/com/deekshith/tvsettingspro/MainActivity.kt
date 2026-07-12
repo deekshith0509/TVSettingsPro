@@ -31,6 +31,8 @@ class MainActivity : Activity() {
         Tile("A",  0xFF2E7D32.toInt(), "Apps",            AppManagerActivity::class.java),
         Tile("DB", 0xFF5D4037.toInt(), "Debloat",         DebloatActivity::class.java),
         Tile("PW", 0xFF283593.toInt(), "Power Tools",     PowerToolsActivity::class.java),
+        Tile("HW", 0xFF455A64.toInt(), "Hardware & Display", HardwareActivity::class.java),
+        Tile("BK", 0xFF6D4C41.toInt(), "Backup & Restore", BackupActivity::class.java),
         Tile("PB", 0xFF00695C.toInt(), "Performance",     PerformanceActivity::class.java),
         Tile("SI", 0xFF00838F.toInt(), "System Info",     SystemInfoActivity::class.java),
         Tile("NT", 0xFFE65100.toInt(), "Network Test",    NetworkTestActivity::class.java),
