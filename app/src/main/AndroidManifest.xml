@@ -17,6 +17,10 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.CHANGE_CONFIGURATION" />
 
+    <!-- USB / storage media browsing + playback -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
     <!-- System info -->
     <uses-permission android:name="android.permission.READ_LOGS" />
     <uses-permission android:name="android.permission.DUMP" />
@@ -76,6 +80,12 @@
         <activity android:name=".ui.YouTubeHubActivity" android:exported="true" />
         <activity android:name=".ui.PowerToolsActivity" android:exported="true" />
         <activity android:name=".ui.SecureSettingsEditorActivity" android:exported="true" />
+        <activity android:name=".ui.MediaBrowserActivity" android:exported="true" />
+        <activity
+            android:name=".ui.VideoPlayerActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/AppTheme" />
 
         <!-- VPN Service - requires BIND_VPN_SERVICE (Android framework mandate) -->
         <service

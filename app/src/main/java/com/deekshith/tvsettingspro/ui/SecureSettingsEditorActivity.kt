@@ -8,40 +8,29 @@ import android.widget.Toast
 import com.deekshith.tvsettingspro.util.SettingsEngine
 
 /**
- * Generic editor for the System / Secure / Global settings tables.
+ * Full editor for the System / Secure / Global settings tables.
  *
- * Lists a curated set of high-value keys per table with their live values, lets
- * you edit any of them, and supports writing an arbitrary key. Writes to
- * Secure/Global require the one-time WRITE_SECURE_SETTINGS grant (see Power Tools).
+ * Enumerates EVERY key in the selected table live via ContentResolver (not a
+ * curated subset), shows current values, supports search filtering, editing any
+ * key, and writing an arbitrary new key. Secure/Global writes need the one-time
+ * WRITE_SECURE_SETTINGS grant (see Power Tools); System needs WRITE_SETTINGS.
  */
 class SecureSettingsEditorActivity : BaseSettingsActivity() {
 
     private var table = SettingsEngine.Table.GLOBAL
-
-    // Curated, genuinely useful keys per table on Android TV.
-    private val keys = mapOf(
-        SettingsEngine.Table.GLOBAL to listOf(
-            "adb_enabled", "development_settings_enabled", "stay_on_while_plugged_in",
-            "window_animation_scale", "transition_animation_scale", "animator_duration_scale",
-            "wifi_sleep_policy", "airplane_mode_on", "auto_time", "auto_time_zone",
-            "captive_portal_mode", "wifi_scan_always_enabled", "device_provisioned"
-        ),
-        SettingsEngine.Table.SECURE to listOf(
-            "location_providers_allowed", "install_non_market_apps", "default_input_method",
-            "accessibility_enabled", "immersive_mode_confirmations", "user_setup_complete",
-            "skip_first_use_hints", "tv_input_custom_labels"
-        ),
-        SettingsEngine.Table.SYSTEM to listOf(
-            "screen_brightness", "screen_brightness_mode", "screen_off_timeout",
-            "accelerometer_rotation", "show_touches", "pointer_location", "haptic_feedback_enabled"
-        )
-    )
+    private var filter = ""
+    private var all: List<Pair<String, String>> = emptyList()
 
     override fun screenTitle() = "Settings Editor"
 
     override fun onBuildContent() {
-        buildList()
+        reload()
         setupRowClick()
+    }
+
+    private fun reload() {
+        all = SettingsEngine.all(this, table)
+        buildList()
     }
 
     private fun buildList() {
@@ -53,21 +42,25 @@ class SecureSettingsEditorActivity : BaseSettingsActivity() {
         }
 
         items += SettingsItem.Header("Table  (${if (writable) "writable" else "read-only"})")
-        items += SettingsItem.Row("${sel(SettingsEngine.Table.GLOBAL)}Global", "", TableTag(SettingsEngine.Table.GLOBAL))
-        items += SettingsItem.Row("${sel(SettingsEngine.Table.SECURE)}Secure", "", TableTag(SettingsEngine.Table.SECURE))
-        items += SettingsItem.Row("${sel(SettingsEngine.Table.SYSTEM)}System", "", TableTag(SettingsEngine.Table.SYSTEM))
+        items += SettingsItem.Row("${sel(SettingsEngine.Table.GLOBAL)}Global", "${countFor(SettingsEngine.Table.GLOBAL)}", TableTag(SettingsEngine.Table.GLOBAL))
+        items += SettingsItem.Row("${sel(SettingsEngine.Table.SECURE)}Secure", "${countFor(SettingsEngine.Table.SECURE)}", TableTag(SettingsEngine.Table.SECURE))
+        items += SettingsItem.Row("${sel(SettingsEngine.Table.SYSTEM)}System", "${countFor(SettingsEngine.Table.SYSTEM)}", TableTag(SettingsEngine.Table.SYSTEM))
 
-        items += SettingsItem.Row("+ Edit arbitrary key…", "", "custom_key")
+        items += SettingsItem.Row("Search", if (filter.isEmpty()) "tap to filter" else "\"$filter\"", "search")
+        items += SettingsItem.Row("+ Write new key…", "", "custom_key")
 
-        items += SettingsItem.Header("$table keys")
-        keys[table]!!.forEach { key ->
-            val v = SettingsEngine.get(this, table, key) ?: "—"
-            items += SettingsItem.Row(key, v, KeyTag(key))
+        val filtered = all.filter { filter.isEmpty() || it.first.contains(filter, ignoreCase = true) }
+        items += SettingsItem.Header("$table  (${filtered.size}/${all.size} keys)")
+        filtered.forEach { (k, v) ->
+            items += SettingsItem.Row(k, v.ifEmpty { "—" }, KeyTag(k))
         }
 
         adapter.update(items)
-        setToolbarInfo(table.name)
+        setToolbarInfo("${table.name}: ${all.size}")
     }
+
+    private fun countFor(t: SettingsEngine.Table): Int =
+        if (t == table) all.size else SettingsEngine.all(this, t).size
 
     private fun sel(t: SettingsEngine.Table) = if (t == table) "▶ " else "  "
 
@@ -76,10 +69,26 @@ class SecureSettingsEditorActivity : BaseSettingsActivity() {
 
     override fun onRowSelected(item: SettingsItem.Row, position: Int) {
         when (val tag = item.tag) {
-            is TableTag -> { table = tag.table; buildList() }
+            is TableTag -> { table = tag.table; filter = ""; reload() }
             is KeyTag -> editKey(tag.key)
             "custom_key" -> promptCustomKey()
+            "search" -> promptSearch()
         }
+    }
+
+    private fun promptSearch() {
+        val input = EditText(this).apply {
+            setText(filter); hint = "filter keys"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSelection(text.length)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Search keys")
+            .setView(wrap(input))
+            .setPositiveButton("Filter") { _, _ -> filter = input.text.toString().trim(); buildList() }
+            .setNeutralButton("Clear") { _, _ -> filter = ""; buildList() }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun editKey(key: String) {
@@ -91,12 +100,12 @@ class SecureSettingsEditorActivity : BaseSettingsActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle(key)
-            .setMessage("Table: $table\nCurrent: $cur")
+            .setMessage("Table: $table\nCurrent: ${cur.ifEmpty { "(empty)" }}")
             .setView(wrap(input))
             .setPositiveButton("Save") { _, _ ->
                 val ok = SettingsEngine.put(this, table, key, input.text.toString())
-                Toast.makeText(this, if (ok) "Saved" else "Failed (need grant?)", Toast.LENGTH_SHORT).show()
-                buildList()
+                Toast.makeText(this, if (ok) "Saved $key" else "Failed (need grant?)", Toast.LENGTH_SHORT).show()
+                reload()
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -119,7 +128,7 @@ class SecureSettingsEditorActivity : BaseSettingsActivity() {
                 if (k.isEmpty()) return@setPositiveButton
                 val ok = SettingsEngine.put(this, table, k, valInput.text.toString())
                 Toast.makeText(this, if (ok) "Wrote $k" else "Failed (need grant?)", Toast.LENGTH_SHORT).show()
-                buildList()
+                reload()
             }
             .setNegativeButton("Cancel", null)
             .show()

@@ -24,6 +24,7 @@ class MainActivity : Activity() {
 
     private val tiles = listOf(
         Tile("YT", 0xFFC62828.toInt(), "YouTube (ad-free)", YouTubeHubActivity::class.java),
+        Tile("US", 0xFF00838F.toInt(), "USB Media",        MediaBrowserActivity::class.java),
         Tile("AB", 0xFFB71C1C.toInt(), "Ad Blocker",      AdBlockerActivity::class.java),
         Tile("W",  0xFF1565C0.toInt(), "Wi-Fi",          WifiActivity::class.java),
         Tile("D",  0xFF6A1B9A.toInt(), "Display & Sound", DisplaySoundActivity::class.java),

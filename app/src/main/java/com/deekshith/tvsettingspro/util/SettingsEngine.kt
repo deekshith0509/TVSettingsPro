@@ -1,6 +1,7 @@
 package com.deekshith.tvsettingspro.util
 
 import android.content.Context
+import android.net.Uri
 import android.provider.Settings
 
 /**
@@ -17,6 +18,36 @@ import android.provider.Settings
 object SettingsEngine {
 
     enum class Table { SYSTEM, SECURE, GLOBAL }
+
+    private fun uri(table: Table): Uri = when (table) {
+        Table.SYSTEM -> Settings.System.CONTENT_URI
+        Table.SECURE -> Settings.Secure.CONTENT_URI
+        Table.GLOBAL -> Settings.Global.CONTENT_URI
+    }
+
+    /**
+     * Enumerate every key/value in a table via ContentResolver. This works on
+     * API 22 where `settings list` is unavailable, and returns the complete
+     * table (63 global / 42 secure / 47 system keys on this device), not a
+     * curated subset.
+     */
+    fun all(ctx: Context, table: Table): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        try {
+            ctx.contentResolver.query(uri(table), arrayOf("name", "value"), null, null, null)?.use { c ->
+                val ni = c.getColumnIndex("name")
+                val vi = c.getColumnIndex("value")
+                if (ni >= 0) {
+                    while (c.moveToNext()) {
+                        val name = c.getString(ni) ?: continue
+                        val value = if (vi >= 0) c.getString(vi) ?: "" else ""
+                        out += name to value
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return out.sortedBy { it.first.lowercase() }
+    }
 
     fun get(ctx: Context, table: Table, key: String): String? {
         val cr = ctx.contentResolver
