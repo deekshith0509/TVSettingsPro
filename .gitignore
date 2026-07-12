@@ -4,3 +4,6 @@ app/build/
 *.iml
 .idea/
 local.properties
+build.log
+sources.txt
+*.apk

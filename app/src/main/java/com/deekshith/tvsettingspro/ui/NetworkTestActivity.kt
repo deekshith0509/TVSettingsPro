@@ -1,6 +1,7 @@
 package com.deekshith.tvsettingspro.ui
 
 import android.os.Handler
+import com.deekshith.tvsettingspro.util.NetworkUtils
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.InetAddress
@@ -18,8 +19,18 @@ class NetworkTestActivity : BaseSettingsActivity() {
 
     private fun buildMenu() {
         val items = mutableListOf<SettingsItem>()
+
+        // Live network context - detected dynamically, never hardcoded
+        val gw = NetworkUtils.gateway(this) ?: "unknown"
+        val dns = NetworkUtils.dnsServers(this)
+        items += SettingsItem.Header("This Network")
+        items += SettingsItem.Row("IP Address", NetworkUtils.wifiIp(this), null)
+        items += SettingsItem.Row("Gateway", gw, null)
+        items += SettingsItem.Row("Netmask", NetworkUtils.netmask(this) ?: "—", null)
+        items += SettingsItem.Row("DNS", if (dns.isEmpty()) "—" else dns.joinToString("  "), null)
+
         items += SettingsItem.Header("Tests")
-        items += SettingsItem.Row("Ping Gateway",           "tap to run", "ping_gw")
+        items += SettingsItem.Row("Ping Gateway ($gw)",     "tap to run", "ping_gw")
         items += SettingsItem.Row("Ping 8.8.8.8",           "tap to run", "ping_dns")
         items += SettingsItem.Row("DNS lookup google.com",  "tap to run", "dns_google")
         items += SettingsItem.Row("DNS lookup youtube.com", "tap to run", "dns_yt")
@@ -37,7 +48,10 @@ class NetworkTestActivity : BaseSettingsActivity() {
 
     override fun onRowSelected(item: SettingsItem.Row, position: Int) {
         when (item.tag) {
-            "ping_gw"     -> runAsync("Ping gateway") { shell("ping -c 4 -W 2 192.168.1.1") }
+            "ping_gw"     -> {
+                val gw = NetworkUtils.gateway(this) ?: "8.8.8.8"
+                runAsync("Ping gateway ($gw)") { shell("ping -c 4 -W 2 $gw") }
+            }
             "ping_dns"    -> runAsync("Ping 8.8.8.8")  { shell("ping -c 4 -W 2 8.8.8.8") }
             "dns_google"  -> runAsync("DNS google.com") { resolve("google.com") }
             "dns_yt"      -> runAsync("DNS youtube.com") { resolve("youtube.com") }

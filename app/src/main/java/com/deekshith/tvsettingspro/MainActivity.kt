@@ -23,14 +23,17 @@ class MainActivity : Activity() {
     )
 
     private val tiles = listOf(
+        Tile("YT", 0xFFC62828.toInt(), "YouTube (ad-free)", YouTubeHubActivity::class.java),
+        Tile("AB", 0xFFB71C1C.toInt(), "Ad Blocker",      AdBlockerActivity::class.java),
         Tile("W",  0xFF1565C0.toInt(), "Wi-Fi",          WifiActivity::class.java),
         Tile("D",  0xFF6A1B9A.toInt(), "Display & Sound", DisplaySoundActivity::class.java),
         Tile("A",  0xFF2E7D32.toInt(), "Apps",            AppManagerActivity::class.java),
+        Tile("PW", 0xFF283593.toInt(), "Power Tools",     PowerToolsActivity::class.java),
+        Tile("PB", 0xFF00695C.toInt(), "Performance",     PerformanceActivity::class.java),
         Tile("SI", 0xFF00838F.toInt(), "System Info",     SystemInfoActivity::class.java),
         Tile("NT", 0xFFE65100.toInt(), "Network Test",    NetworkTestActivity::class.java),
         Tile(">_", 0xFF37474F.toInt(), "Terminal",        TerminalActivity::class.java),
-        Tile("DT", 0xFF4E342E.toInt(), "Dev Tools",       DeveloperToolsActivity::class.java),
-        Tile("AB", 0xFFB71C1C.toInt(), "Ad Blocker",      AdBlockerActivity::class.java)
+        Tile("DT", 0xFF4E342E.toInt(), "Dev Tools",       DeveloperToolsActivity::class.java)
     )
 
     private lateinit var listView: ListView

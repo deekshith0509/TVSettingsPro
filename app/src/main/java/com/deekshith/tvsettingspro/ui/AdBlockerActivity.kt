@@ -38,6 +38,7 @@ class AdBlockerActivity : BaseSettingsActivity() {
         val running = AdBlockVpnService.isRunning.get()
         val prefs = getSharedPreferences("tvsettings", MODE_PRIVATE)
         val dns = prefs.getString(AdBlockVpnService.PREF_DNS, "94.140.14.14") ?: "94.140.14.14"
+        AdBlockVpnService.loadCustom(this)
 
         val items = mutableListOf<SettingsItem>()
 
@@ -48,6 +49,8 @@ class AdBlockerActivity : BaseSettingsActivity() {
             "toggle"
         )
         items += SettingsItem.Row("DNS Server", dns, null)
+        items += SettingsItem.Row("Block rules", "${AdBlockVpnService.ruleCount()} domains", null)
+        items += SettingsItem.Row("Blocked this session", "${AdBlockVpnService.totalBlocked.get()}", null)
 
         items += SettingsItem.Header("DNS Provider")
         items += SettingsItem.Row(
@@ -63,6 +66,16 @@ class AdBlockerActivity : BaseSettingsActivity() {
             "${if (dns == "8.8.8.8") "▶ " else "  "}Google DNS",
             "8.8.8.8", "dns_google")
 
+        // Custom user domains - added/removed live
+        items += SettingsItem.Header("Custom Blocked Domains")
+        items += SettingsItem.Row("+ Add domain to block", "", "add_domain")
+        val custom = AdBlockVpnService.customBlocked.toList().sorted()
+        if (custom.isEmpty()) {
+            items += SettingsItem.Row("(none added)", "", null)
+        } else {
+            custom.forEach { d -> items += SettingsItem.Row(d, "remove", CustomDomain(d)) }
+        }
+
         items += SettingsItem.Header("Blocked Domains Log")
         val log = synchronized(AdBlockVpnService.blockedQueries) {
             AdBlockVpnService.blockedQueries.take(25).toList()
@@ -77,18 +90,63 @@ class AdBlockerActivity : BaseSettingsActivity() {
         setToolbarInfo(if (running) "ON" else "OFF")
     }
 
+    private data class CustomDomain(val domain: String)
+
     private fun refreshStatus() {
         buildList()
     }
 
     override fun onRowSelected(item: SettingsItem.Row, position: Int) {
-        when (item.tag) {
+        when (val tag = item.tag) {
             "toggle" -> toggleVpn()
             "dns_adguard"   -> setDns("94.140.14.14")
             "dns_nextdns"   -> setDns("45.90.28.0")
             "dns_cloudflare"-> setDns("1.1.1.1")
             "dns_google"    -> setDns("8.8.8.8")
+            "add_domain"    -> promptAddDomain()
+            is CustomDomain -> confirmRemoveDomain(tag.domain)
         }
+    }
+
+    private fun promptAddDomain() {
+        val input = android.widget.EditText(this).apply {
+            hint = "e.g. ads.example.com"
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Block a domain")
+            .setView(input)
+            .setPositiveButton("Add") { _, _ ->
+                val d = input.text.toString().trim()
+                if (d.isNotEmpty()) {
+                    AdBlockVpnService.addCustom(this, d)
+                    Toast.makeText(this, "Blocking $d", Toast.LENGTH_SHORT).show()
+                    // restart VPN so the new rule takes effect immediately
+                    if (AdBlockVpnService.isRunning.get()) {
+                        startService(Intent(this, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_STOP))
+                        handler.postDelayed({ doStartVpn() }, 700)
+                    }
+                    buildList()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun confirmRemoveDomain(domain: String) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Remove rule")
+            .setMessage("Stop blocking $domain?")
+            .setPositiveButton("Remove") { _, _ ->
+                AdBlockVpnService.removeCustom(this, domain)
+                if (AdBlockVpnService.isRunning.get()) {
+                    startService(Intent(this, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_STOP))
+                    handler.postDelayed({ doStartVpn() }, 700)
+                }
+                buildList()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun toggleVpn() {

@@ -5,9 +5,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Handler
+import android.text.InputType
+import android.widget.EditText
 import android.widget.Toast
+import com.deekshith.tvsettingspro.util.NetworkUtils
 
 class WifiActivity : BaseSettingsActivity() {
 
@@ -45,11 +49,15 @@ class WifiActivity : BaseSettingsActivity() {
         val items = mutableListOf<SettingsItem>()
         val info = wm.connectionInfo
 
-        // Current connection
+        // Current connection - all values read live from DHCP / WifiInfo
         items += SettingsItem.Header("Current Connection")
         val ssid = info?.ssid?.trim('"') ?: "—"
         items += SettingsItem.Row("Status",  if (wm.isWifiEnabled) "Connected: $ssid" else "Wi-Fi OFF")
-        items += SettingsItem.Row("IP",      int2ip(info?.ipAddress ?: 0))
+        items += SettingsItem.Row("IP",      NetworkUtils.intToIp(info?.ipAddress ?: 0))
+        items += SettingsItem.Row("Gateway", NetworkUtils.gateway(this) ?: "—")
+        items += SettingsItem.Row("Netmask", NetworkUtils.netmask(this) ?: "—")
+        val dns = NetworkUtils.dnsServers(this)
+        items += SettingsItem.Row("DNS",     if (dns.isEmpty()) "—" else dns.joinToString("  "))
         items += SettingsItem.Row("Signal",  "${info?.rssi} dBm  |  ${info?.linkSpeed} Mbps")
 
         // Actions
@@ -63,7 +71,7 @@ class WifiActivity : BaseSettingsActivity() {
             items += SettingsItem.Header("Nearby Networks  (${scanResults.size})")
             scanResults.sortedByDescending { it.level }.forEach { r ->
                 val bars = signalBars(r.level)
-                val lock = if (r.capabilities.contains("WPA") || r.capabilities.contains("WEP")) "🔒" else "🔓"
+                val lock = if (isSecured(r)) "🔒" else "🔓"
                 items += SettingsItem.Row("$bars $lock  ${r.SSID}", "${r.level} dBm", r)
             }
         } else {
@@ -78,6 +86,7 @@ class WifiActivity : BaseSettingsActivity() {
     override fun onRowSelected(item: SettingsItem.Row, position: Int) {
         when (item.tag) {
             "toggle" -> {
+                @Suppress("DEPRECATION")
                 wm.isWifiEnabled = !wm.isWifiEnabled
                 handler.postDelayed({ refreshList() }, 800)
             }
@@ -98,14 +107,92 @@ class WifiActivity : BaseSettingsActivity() {
     }
 
     private fun showNetworkDialog(r: android.net.wifi.ScanResult) {
-        AlertDialog.Builder(this)
+        val secured = isSecured(r)
+        val builder = AlertDialog.Builder(this)
             .setTitle(r.SSID)
             .setMessage("Signal: ${r.level} dBm\nSecurity: ${r.capabilities}\nFreq: ${r.frequency} MHz")
-            .setPositiveButton("Connect") { _, _ ->
-                Toast.makeText(this, "Use system Wi-Fi settings to connect to new networks", Toast.LENGTH_LONG).show()
-            }
+            .setNegativeButton("Cancel", null)
+
+        if (secured) {
+            builder.setPositiveButton("Connect…") { _, _ -> promptPasswordAndConnect(r) }
+        } else {
+            builder.setPositiveButton("Connect") { _, _ -> connect(r, null) }
+        }
+        builder.show()
+    }
+
+    private fun promptPasswordAndConnect(r: android.net.wifi.ScanResult) {
+        val input = EditText(this).apply {
+            hint = "Password"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Connect to ${r.SSID}")
+            .setView(input)
+            .setPositiveButton("Connect") { _, _ -> connect(r, input.text.toString()) }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    /**
+     * Programmatic Wi-Fi connect. Works on API 22 (this TV) via the classic
+     * WifiConfiguration + enableNetwork path. On API 29+ this path is
+     * deprecated and silently ignored, so we tell the user to use system UI.
+     */
+    private fun connect(r: android.net.wifi.ScanResult, password: String?) {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            Toast.makeText(this, "Android 10+ requires system Wi-Fi UI to connect", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            if (!wm.isWifiEnabled) wm.isWifiEnabled = true
+
+            val conf = WifiConfiguration()
+            conf.SSID = "\"${r.SSID}\""
+            val caps = r.capabilities.uppercase()
+            when {
+                caps.contains("WPA") || caps.contains("WPA2") || caps.contains("PSK") -> {
+                    conf.preSharedKey = "\"${password ?: ""}\""
+                }
+                caps.contains("WEP") -> {
+                    conf.wepKeys[0] = "\"${password ?: ""}\""
+                    conf.wepTxKeyIndex = 0
+                    conf.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
+                    conf.allowedGroupCiphers.set(WifiConfiguration.GroupCipher.WEP40)
+                }
+                else -> {
+                    conf.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
+                }
+            }
+
+            // Reuse an existing config for this SSID if present
+            @Suppress("DEPRECATION")
+            val existing = wm.configuredNetworks?.firstOrNull { it.SSID == conf.SSID }
+            val netId = if (existing != null) {
+                conf.networkId = existing.networkId
+                wm.updateNetwork(conf)
+            } else {
+                wm.addNetwork(conf)
+            }
+
+            if (netId == -1) {
+                Toast.makeText(this, "Failed to add network config", Toast.LENGTH_LONG).show()
+                return
+            }
+            wm.disconnect()
+            wm.enableNetwork(netId, true)
+            wm.reconnect()
+            wm.saveConfiguration()
+            Toast.makeText(this, "Connecting to ${r.SSID}…", Toast.LENGTH_SHORT).show()
+            handler.postDelayed({ refreshList() }, 3000)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Connect error: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun isSecured(r: android.net.wifi.ScanResult): Boolean {
+        val c = r.capabilities.uppercase()
+        return c.contains("WPA") || c.contains("WEP") || c.contains("PSK")
     }
 
     private fun signalBars(rssi: Int) = when {
@@ -113,10 +200,5 @@ class WifiActivity : BaseSettingsActivity() {
         rssi >= -65 -> "▂▄▆_"
         rssi >= -75 -> "▂▄__"
         else        -> "▂___"
-    }
-
-    private fun int2ip(ip: Int): String {
-        if (ip == 0) return "—"
-        return "${ip and 0xFF}.${(ip shr 8) and 0xFF}.${(ip shr 16) and 0xFF}.${(ip shr 24) and 0xFF}"
     }
 }

@@ -70,11 +70,23 @@ class AppManagerActivity : BaseSettingsActivity() {
         val pm = packageManager
         val label = pm.getApplicationLabel(app).toString()
         val pkg   = app.packageName
-        val ver   = try { pm.getPackageInfo(pkg, 0).versionName } catch (_: Exception) { "?" }
+        val pi    = try { pm.getPackageInfo(pkg, 0) } catch (_: Exception) { null }
+        val ver   = pi?.versionName ?: "?"
+        val sys   = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        val apkSize = try { java.io.File(app.sourceDir).length() / 1048576L } catch (_: Exception) { -1L }
+        val enabled = app.enabled
+
+        val msg = buildString {
+            append("Package: $pkg\n")
+            append("Version: $ver\n")
+            append("Type: ${if (sys) "System" else "User"}\n")
+            append("APK size: ${if (apkSize < 0) "?" else "$apkSize MB"}\n")
+            append("Enabled: $enabled")
+        }
 
         AlertDialog.Builder(this)
             .setTitle(label)
-            .setMessage("Package: $pkg\nVersion: $ver")
+            .setMessage(msg)
             .setPositiveButton("Open") { _, _ ->
                 val intent = pm.getLaunchIntentForPackage(pkg)
                 if (intent != null) startActivity(intent)
@@ -84,7 +96,39 @@ class AppManagerActivity : BaseSettingsActivity() {
                 startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.fromParts("package", pkg, null)))
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(if (sys) "Force stop" else "Uninstall") { _, _ ->
+                if (sys) forceStop(pkg, label) else uninstall(pkg)
+            }
             .show()
+    }
+
+    /**
+     * Uninstall a user app via the system package installer (no root needed).
+     * The user confirms in the system dialog, then we reload on return.
+     */
+    private fun uninstall(pkg: String) {
+        try {
+            val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null))
+            startActivity(intent)
+            handler.postDelayed({ loadApps() }, 1500)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Uninstall failed: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * Force-stop an app. Without root the framework restricts killBackgroundProcesses
+     * to our own UID's cached processes, so we also route the user to app details
+     * where the system Force Stop button lives.
+     */
+    private fun forceStop(pkg: String, label: String) {
+        try {
+            val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+            am.killBackgroundProcesses(pkg)
+            Toast.makeText(this, "Requested stop of $label", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {}
+        // System force-stop button (works for system apps too, user confirms)
+        startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", pkg, null)))
     }
 }

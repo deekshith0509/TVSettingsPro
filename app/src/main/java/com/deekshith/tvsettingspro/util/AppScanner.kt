@@ -1,0 +1,115 @@
+package com.deekshith.tvsettingspro.util
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+
+/**
+ * Dynamic suspicious-app / proxyware scanner.
+ *
+ * Instead of a fixed list of package names, this scans every installed package
+ * live and flags apps by:
+ *   1. Known proxyware / residential-proxy package name patterns.
+ *   2. Package-name keyword heuristics (proxy, vpn, miner, adware ...).
+ *   3. Dangerous runtime permissions relative to being a background service.
+ *
+ * The result adapts to whatever is actually installed on the device.
+ */
+object AppScanner {
+
+    data class Finding(
+        val packageName: String,
+        val label: String,
+        val isSystem: Boolean,
+        val reasons: List<String>,
+        val severity: Severity
+    )
+
+    enum class Severity { HIGH, MEDIUM, LOW }
+
+    // Substrings of package names strongly associated with residential proxyware
+    // / bandwidth-selling SDKs seen bundled on cheap Android TV boxes.
+    private val PROXYWARE_KEYWORDS = listOf(
+        "proxy", "proxyrack", "proxypeer", "peer2profit", "peer2p", "packetstream",
+        "earnapp", "honeygain", "pawns", "iproyal", "brightdata", "luminati",
+        "asocks", "connectbytes", "n2.systems", "infatica", "repocket", "traffmonetizer"
+    )
+
+    private val VPN_KEYWORDS = listOf("vpn", "windscribe", "tunnel", "shadowsocks")
+    private val MINER_KEYWORDS = listOf("miner", "coinhive", "xmrig", "cryptonight")
+    private val ADWARE_KEYWORDS = listOf("adware", "adsdk", "popads")
+
+    fun scan(ctx: Context): List<Finding> {
+        val pm = ctx.packageManager
+        val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+        val findings = mutableListOf<Finding>()
+
+        for (app in apps) {
+            // Never flag our own app
+            if (app.packageName == ctx.packageName) continue
+
+            val reasons = mutableListOf<String>()
+            var severity = Severity.LOW
+            val pkgLower = app.packageName.lowercase()
+            val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+
+            // 1. Proxyware name match -> HIGH
+            PROXYWARE_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
+                reasons += "Proxyware keyword: '$it'"
+                severity = Severity.HIGH
+            }
+            // 2. Miner -> HIGH
+            MINER_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
+                reasons += "Crypto-miner keyword: '$it'"
+                severity = Severity.HIGH
+            }
+            // 3. VPN / tunnel -> MEDIUM (could be legit, but relevant on a TV)
+            VPN_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
+                reasons += "VPN/tunnel keyword: '$it'"
+                if (severity != Severity.HIGH) severity = Severity.MEDIUM
+            }
+            // 4. Adware -> MEDIUM
+            ADWARE_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
+                reasons += "Adware keyword: '$it'"
+                if (severity != Severity.HIGH) severity = Severity.MEDIUM
+            }
+
+            // 5. Permission heuristic for non-system apps
+            if (!isSystem) {
+                val perms = requestedPermissions(pm, app.packageName)
+                val hasVpn = perms.contains("android.permission.BIND_VPN_SERVICE")
+                val hasBoot = perms.contains("android.permission.RECEIVE_BOOT_COMPLETED")
+                val hasNet = perms.contains("android.permission.INTERNET")
+                val hasForeground = perms.any { it.contains("FOREGROUND_SERVICE") } ||
+                                    perms.contains("android.permission.WAKE_LOCK")
+                if (hasVpn && hasBoot) {
+                    reasons += "Runs VPN + auto-starts at boot"
+                    if (severity == Severity.LOW) severity = Severity.MEDIUM
+                }
+                if (hasNet && hasBoot && hasForeground && reasons.isEmpty()) {
+                    reasons += "Background network service that auto-starts at boot"
+                }
+            }
+
+            if (reasons.isNotEmpty()) {
+                findings += Finding(
+                    packageName = app.packageName,
+                    label = try { pm.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName },
+                    isSystem = isSystem,
+                    reasons = reasons,
+                    severity = severity
+                )
+            }
+        }
+
+        // Highest severity first, then by name
+        return findings.sortedWith(compareBy({ it.severity.ordinal }, { it.label.lowercase() }))
+    }
+
+    private fun requestedPermissions(pm: PackageManager, pkg: String): Set<String> {
+        return try {
+            pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS)
+                .requestedPermissions?.toSet() ?: emptySet()
+        } catch (_: Exception) { emptySet() }
+    }
+}

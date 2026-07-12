@@ -66,23 +66,115 @@ class AdBlockVpnService : VpnService() {
             "analytics.google.com",
             "stats.g.doubleclick.net",
             "cm.g.doubleclick.net",
+            // Additional big ad/tracking networks (mobile + smart-TV)
+            "adcolony.com",
+            "applovin.com",
+            "app-measurement.com",
+            "unityads.unity3d.com",
+            "unity3dusercontent.com",
+            "adsafeprotected.com",
+            "moatads.com",
+            "scorecardresearch.com",
+            "chartbeat.com",
+            "criteo.com",
+            "criteo.net",
+            "taboola.com",
+            "outbrain.com",
+            "adnxs.com",
+            "rubiconproject.com",
+            "pubmatic.com",
+            "openx.net",
+            "casalemedia.com",
+            "smartadserver.com",
+            "inmobi.com",
+            "startappservice.com",
+            "flurry.com",
+            "vungle.com",
+            "chartboost.com",
+            "supersonicads.com",
+            "ironsrc.com",
+            "mixpanel.com",
+            "branch.io",
+            "adjust.com",
+            "appsflyer.com",
+            "kochava.com",
+            "bugsnag.com",
+            "sentry.io",
+            "amplitude.com",
+            "segment.io",
+            "segment.com",
+            "yandex.ru",
+            "mc.yandex.ru",
+            "hotjar.com",
+            "quantserve.com",
+            "quantcount.com",
+            "zedo.com",
+            "adform.net",
+            "teads.tv",
+            "sharethrough.com",
+            "smaato.net",
+            "mgid.com",
+            "propellerads.com",
+            "onesignal.com",
+            "doubleverify.com",
+            // Smart-TV ACR / telemetry
+            "samba.tv",
+            "sambatv.com",
+            "tvinteractive.tv",
             // Trackers
             "crashlytics.com",
-            "app-measurement.com",
             "firebase.google.com",
             // Proxyware (this TV's malware)
             "proxypeer.com",
             "n2.systems"
         )
 
+        // User-added domains (persisted); merged with BLOCKED_DOMAINS at match time.
+        @Volatile
+        var customBlocked: Set<String> = emptySet()
+
         val blockedQueries = mutableListOf<String>()
         var isRunning = AtomicBoolean(false)
+        val totalBlocked = java.util.concurrent.atomic.AtomicInteger(0)
 
         fun isDomainBlocked(domain: String): Boolean {
             val d = domain.lowercase().trimEnd('.')
-            return BLOCKED_DOMAINS.any { blocked ->
-                d == blocked || d.endsWith(".$blocked")
-            }
+            val hit = { blocked: String -> d == blocked || d.endsWith(".$blocked") }
+            return BLOCKED_DOMAINS.any(hit) || customBlocked.any(hit)
+        }
+
+        /** Total number of block rules currently active. */
+        fun ruleCount(): Int = BLOCKED_DOMAINS.size + customBlocked.size
+
+        const val PREF_CUSTOM = "vpn_custom_domains"
+
+        /** Load user custom domains from prefs into [customBlocked]. */
+        fun loadCustom(ctx: android.content.Context) {
+            val raw = ctx.getSharedPreferences("tvsettings", MODE_PRIVATE)
+                .getString(PREF_CUSTOM, "") ?: ""
+            customBlocked = raw.split(',')
+                .map { it.trim().lowercase().trimEnd('.') }
+                .filter { it.isNotEmpty() }
+                .toSet()
+        }
+
+        /** Add a custom domain and persist it. */
+        fun addCustom(ctx: android.content.Context, domain: String) {
+            val d = domain.trim().lowercase().trimEnd('.')
+            if (d.isEmpty()) return
+            val updated = customBlocked + d
+            customBlocked = updated
+            ctx.getSharedPreferences("tvsettings", MODE_PRIVATE).edit()
+                .putString(PREF_CUSTOM, updated.joinToString(",")).apply()
+        }
+
+        /** Remove a custom domain and persist. */
+        fun removeCustom(ctx: android.content.Context, domain: String) {
+            val d = domain.trim().lowercase().trimEnd('.')
+            val updated = customBlocked - d
+            customBlocked = updated
+            ctx.getSharedPreferences("tvsettings", MODE_PRIVATE).edit()
+                .putString(PREF_CUSTOM, updated.joinToString(",")).apply()
         }
     }
 
@@ -97,6 +189,7 @@ class AdBlockVpnService : VpnService() {
         }
         upstreamDns = getSharedPreferences("tvsettings", MODE_PRIVATE)
             .getString(PREF_DNS, "94.140.14.14") ?: "94.140.14.14"
+        loadCustom(this)
         startVpn()
         return START_STICKY
     }
@@ -191,6 +284,7 @@ class AdBlockVpnService : VpnService() {
 
                 if (domain != null && isDomainBlocked(domain)) {
                     Log.i(TAG, "BLOCKED: $domain")
+                    totalBlocked.incrementAndGet()
                     synchronized(blockedQueries) {
                         blockedQueries.add(0, domain)
                         if (blockedQueries.size > 50) blockedQueries.removeAt(50)

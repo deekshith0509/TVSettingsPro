@@ -1,13 +1,12 @@
 package com.deekshith.tvsettingspro.ui
 
 import android.app.ActivityManager
-import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import com.deekshith.tvsettingspro.util.NetworkUtils
 import java.io.BufferedReader
-import java.io.File
 import java.io.FileReader
 
 class SystemInfoActivity : BaseSettingsActivity() {
@@ -21,15 +20,18 @@ class SystemInfoActivity : BaseSettingsActivity() {
         items += SettingsItem.Header("Device")
         items += SettingsItem.Row("Model",     Build.MODEL)
         items += SettingsItem.Row("Brand",     Build.BRAND)
+        items += SettingsItem.Row("Manufacturer", Build.MANUFACTURER)
         items += SettingsItem.Row("Android",   Build.VERSION.RELEASE + "  (API ${Build.VERSION.SDK_INT})")
         items += SettingsItem.Row("Build",     Build.DISPLAY)
-        items += SettingsItem.Row("CPU ABI",   Build.CPU_ABI)
+        items += SettingsItem.Row("CPU ABI",   supportedAbis())
+        items += SettingsItem.Row("Platform",  NetworkUtils.getprop("ro.board.platform") ?: "—")
+        items += SettingsItem.Row("Kernel",    System.getProperty("os.version") ?: "—")
 
         // CPU
         items += SettingsItem.Header("CPU")
         val cpuInfo = readCpuInfo()
         items += SettingsItem.Row("Hardware",  cpuInfo["Hardware"] ?: "—")
-        items += SettingsItem.Row("Processor", cpuInfo["Processor"] ?: "—")
+        items += SettingsItem.Row("Processor", cpuInfo["Processor"] ?: cpuInfo["model name"] ?: "—")
         items += SettingsItem.Row("Cores",     Runtime.getRuntime().availableProcessors().toString())
 
         // Memory
@@ -51,18 +53,40 @@ class SystemInfoActivity : BaseSettingsActivity() {
         items += SettingsItem.Row("Data Total", "$dtotal GB")
         items += SettingsItem.Row("Data Free",  "$dfree GB")
 
-        // Network
+        // Network - all read live
         items += SettingsItem.Header("Network")
         val wm   = getSystemService(WIFI_SERVICE) as WifiManager
         val info = wm.connectionInfo
         items += SettingsItem.Row("SSID",    info?.ssid?.trim('"') ?: "Not connected")
-        items += SettingsItem.Row("IP",      int2ip(info?.ipAddress ?: 0))
+        items += SettingsItem.Row("IP",      NetworkUtils.intToIp(info?.ipAddress ?: 0))
+        items += SettingsItem.Row("Gateway", NetworkUtils.gateway(this) ?: "—")
+        val dns = NetworkUtils.dnsServers(this)
+        items += SettingsItem.Row("DNS",     if (dns.isEmpty()) "—" else dns.joinToString("  "))
         items += SettingsItem.Row("BSSID",   info?.bssid ?: "—")
         items += SettingsItem.Row("RSSI",    "${info?.rssi} dBm")
         items += SettingsItem.Row("Link",    "${info?.linkSpeed} Mbps")
 
+        // Interfaces - enumerated dynamically
+        items += SettingsItem.Header("Interfaces")
+        val ifaces = NetworkUtils.interfaces()
+        if (ifaces.isEmpty()) {
+            items += SettingsItem.Row("(none active)", "")
+        } else {
+            ifaces.forEach { (name, ip, mac) ->
+                items += SettingsItem.Row(name, ip)
+                items += SettingsItem.Row("  MAC", mac)
+            }
+        }
+
         adapter.update(items)
         setToolbarInfo("Read-only")
+    }
+
+    @Suppress("DEPRECATION")
+    private fun supportedAbis(): String {
+        return if (Build.VERSION.SDK_INT >= 21)
+            Build.SUPPORTED_ABIS.joinToString(", ")
+        else Build.CPU_ABI
     }
 
     private fun readCpuInfo(): Map<String, String> {
@@ -77,9 +101,5 @@ class SystemInfoActivity : BaseSettingsActivity() {
         } catch (_: Exception) {}
         return map
     }
-
-    private fun int2ip(ip: Int): String {
-        if (ip == 0) return "—"
-        return "${ip and 0xFF}.${(ip shr 8) and 0xFF}.${(ip shr 16) and 0xFF}.${(ip shr 24) and 0xFF}"
-    }
 }
+
