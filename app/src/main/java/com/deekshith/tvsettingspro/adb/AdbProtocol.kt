@@ -4,13 +4,16 @@ import java.io.DataInputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.zip.CRC32
 
 /**
  * ADB wire protocol framing.
  *
- * Each message: { cmd(4LE) arg0(4LE) arg1(4LE) dataLen(4LE) crc32(4LE) magic(4LE) data[] }
- * magic = cmd XOR 0xFFFFFFFF
+ * Each message: { cmd(4LE) arg0(4LE) arg1(4LE) dataLen(4LE) checksum(4LE) magic(4LE) data[] }
+ * checksum = sum of all data bytes (unsigned), truncated to 32 bits (NOT CRC32)
+ * magic    = cmd XOR 0xFFFFFFFF  (i.e. cmd.inv() in Kotlin)
+ *
+ * Command constants must match AOSP's little-endian wire representation exactly.
+ * Written as LE int, e.g. 0x4e584e43 → bytes 0x43 0x4e 0x58 0x4e = "CNXN". ✓
  *
  * Classic TCP flow (pre-API 30, all Fire TV / Fire OS 6-7):
  *   Client: CNXN → Server: AUTH(TOKEN) → Client: AUTH(SIG) →
@@ -19,12 +22,13 @@ import java.util.zip.CRC32
  *              adbd shows dialog → user approves → Server: CNXN ← connected
  */
 object AdbProtocol {
-    const val CMD_CNXN = 0x4e584e43
-    const val CMD_AUTH = 0x41555448
-    const val CMD_OPEN = 0x4f50454e
-    const val CMD_OKAY = 0x59414b4f
-    const val CMD_CLSE = 0x45534c43
-    const val CMD_WRTE = 0x57525445
+    // AOSP-defined command IDs (source: system/core/adb/protocol.h)
+    const val CMD_CNXN = 0x4e584e43  // "CNXN" LE
+    const val CMD_AUTH = 0x48545541  // "AUTH" LE  — was 0x41555448 (byte-reversed, fatal)
+    const val CMD_OPEN = 0x4e45504f  // "OPEN" LE  — was 0x4f50454e (byte-reversed, fatal)
+    const val CMD_OKAY = 0x59414b4f  // "OKAY" LE
+    const val CMD_CLSE = 0x45534c43  // "CLSE" LE
+    const val CMD_WRTE = 0x45545257  // "WRTE" LE  — was 0x57525445 (byte-reversed, fatal)
 
     const val AUTH_TOKEN      = 1
     const val AUTH_SIGNATURE  = 2
@@ -41,7 +45,8 @@ object AdbProtocol {
     )
 
     fun writeMessage(out: OutputStream, msg: Message) {
-        val crc = if (msg.data.isEmpty()) 0 else { val c = CRC32(); c.update(msg.data); c.value.toInt() }
+        // AOSP additive checksum: unsigned sum of all data bytes, truncated to 32 bits
+        val crc = msg.data.fold(0L) { acc, b -> acc + (b.toLong() and 0xFF) }.toInt()
         val buf = ByteBuffer.allocate(24 + msg.data.size).order(ByteOrder.LITTLE_ENDIAN)
         buf.putInt(msg.command)
         buf.putInt(msg.arg0)

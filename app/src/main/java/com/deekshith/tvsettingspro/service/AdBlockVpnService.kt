@@ -200,11 +200,11 @@ class AdBlockVpnService : VpnService() {
             builder.setSession("TV Ad Blocker")
             // VPN interface address
             builder.addAddress("10.0.0.1", 32)
-            // DNS-ONLY routing: only route the virtual 10.0.0.0/8 subnet through tun0.
-            // The system DNS is set to 10.0.0.2, so DNS queries go through tun0.
-            // All other traffic (TCP, ICMP, HTTP/S) continues through wlan0 normally.
-            // This is how Blokada/DNS66 work - no internet breakage.
-            builder.addRoute("10.0.0.0", 8)
+            // Route ONLY the virtual DNS server IP — not the entire 10.0.0.0/8 subnet.
+            // A /8 route captured all private-LAN traffic (NAS, routers, Chromecast on 10.x)
+            // and silently dropped it since only UDP port 53 is handled.
+            // A /32 route captures only the synthetic DNS server address set above.
+            builder.addRoute("10.0.0.2", 32)
             // Virtual DNS server - all apps send DNS queries here
             builder.addDnsServer("10.0.0.2")
             // Exclude our own app so upstream DNS queries bypass tun0 (no loop)

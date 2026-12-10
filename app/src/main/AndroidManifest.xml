@@ -69,32 +69,32 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".ui.WifiActivity" android:exported="true" />
-        <activity android:name=".ui.DisplaySoundActivity" android:exported="true" />
-        <activity android:name=".ui.AppManagerActivity" android:exported="true" />
-        <activity android:name=".ui.SystemInfoActivity" android:exported="true" />
-        <activity android:name=".ui.NetworkTestActivity" android:exported="true" />
-        <activity android:name=".ui.TerminalActivity" android:exported="true" />
-        <activity android:name=".ui.DeveloperToolsActivity" android:exported="true" />
-        <activity android:name=".ui.AdBlockerActivity" android:exported="true" />
-        <activity android:name=".ui.PerformanceActivity" android:exported="true" />
-        <activity android:name=".ui.YouTubeHubActivity" android:exported="true" />
-        <activity android:name=".ui.PowerToolsActivity" android:exported="true" />
-        <activity android:name=".ui.SecureSettingsEditorActivity" android:exported="true" />
-        <activity android:name=".ui.MediaBrowserActivity" android:exported="true" />
-        <activity android:name=".ui.DebloatActivity" android:exported="true" />
-        <activity android:name=".ui.HardwareActivity" android:exported="true" />
-        <activity android:name=".ui.BackupActivity" android:exported="true" />
-        <activity android:name=".ui.OptimizeActivity" android:exported="true" />
-        <activity android:name=".ui.AutoStartActivity" android:exported="true" />
-        <activity android:name=".ui.AdbSetupWizardActivity"  android:exported="true" />
-        <activity android:name=".ui.AdbConsoleActivity"    android:exported="true" />
-        <activity android:name=".ui.FireTvUnlockActivity"  android:exported="true" />
-        <activity android:name=".ui.XiaomiTvUnlockActivity" android:exported="true" />
+        <activity android:name=".ui.WifiActivity" android:exported="false" />
+        <activity android:name=".ui.DisplaySoundActivity" android:exported="false" />
+        <activity android:name=".ui.AppManagerActivity" android:exported="false" />
+        <activity android:name=".ui.SystemInfoActivity" android:exported="false" />
+        <activity android:name=".ui.NetworkTestActivity" android:exported="false" />
+        <activity android:name=".ui.TerminalActivity" android:exported="false" />
+        <activity android:name=".ui.DeveloperToolsActivity" android:exported="false" />
+        <activity android:name=".ui.AdBlockerActivity" android:exported="false" />
+        <activity android:name=".ui.PerformanceActivity" android:exported="false" />
+        <activity android:name=".ui.YouTubeHubActivity" android:exported="false" />
+        <activity android:name=".ui.PowerToolsActivity" android:exported="false" />
+        <activity android:name=".ui.SecureSettingsEditorActivity" android:exported="false" />
+        <activity android:name=".ui.MediaBrowserActivity" android:exported="false" />
+        <activity android:name=".ui.DebloatActivity" android:exported="false" />
+        <activity android:name=".ui.HardwareActivity" android:exported="false" />
+        <activity android:name=".ui.BackupActivity" android:exported="false" />
+        <activity android:name=".ui.OptimizeActivity" android:exported="false" />
+        <activity android:name=".ui.AutoStartActivity" android:exported="false" />
+        <activity android:name=".ui.AdbSetupWizardActivity"  android:exported="false" />
+        <activity android:name=".ui.AdbConsoleActivity"    android:exported="false" />
+        <activity android:name=".ui.FireTvUnlockActivity"  android:exported="false" />
+        <activity android:name=".ui.XiaomiTvUnlockActivity" android:exported="false" />
 
         <activity
             android:name=".ui.VideoPlayerActivity"
-            android:exported="true"
+            android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/AppTheme" />
 

@@ -43,14 +43,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Stage APK with release name
         run: |
           mkdir -p release-out
           repo="${{ github.event.repository.name }}"
-          cp app/build/outputs/apk/debug/*.apk "release-out/${repo}-${TAG}.apk"
+          cp app/build/outputs/apk/release/*.apk "release-out/${repo}-${TAG}.apk"
           ls -lh release-out
 
       - name: Publish GitHub Release

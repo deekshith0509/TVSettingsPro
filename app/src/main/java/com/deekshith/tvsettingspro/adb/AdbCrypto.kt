@@ -61,8 +61,9 @@ object AdbCrypto {
         val n0inv = r32.subtract(n.mod(r32).modInverse(r32)).toInt()
 
         // rr = R^2 mod n  where R = 2^(32*KEY_WORDS)
+        // BigInteger.TWO requires API 33; use valueOf(2) for minSdk 22 compatibility
         val R  = BigInteger.ONE.shiftLeft(32 * KEY_WORDS)
-        val rr = R.modPow(BigInteger.TWO, n)
+        val rr = R.modPow(BigInteger.valueOf(2), n)
 
         val buf = ByteBuffer.allocate(4 + 4 + KEY_WORDS * 4 + KEY_WORDS * 4 + 4)
             .order(ByteOrder.LITTLE_ENDIAN)
@@ -73,7 +74,8 @@ object AdbCrypto {
         buf.putInt(exp)
 
         val encoded = Base64.encodeToString(buf.array(), Base64.NO_WRAP)
-        return "$encoded TVSettingsPro@FireTV\n".toByteArray(Charsets.UTF_8)
+        // Wire format: NUL-terminated C string — adbd reads it as a C string, not a file line
+        return "$encoded TVSettingsPro@FireTV\u0000".toByteArray(Charsets.UTF_8)
     }
 
     private fun toLEWords(n: BigInteger, wordCount: Int): IntArray {
