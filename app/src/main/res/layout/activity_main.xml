@@ -30,6 +30,19 @@
             android:textSize="14sp"/>
     </LinearLayout>
 
+    <!-- ADB status bar — live connection indicator -->
+    <TextView
+        android:id="@+id/tv_adb_status"
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:background="#FF0A1628"
+        android:paddingStart="32dp"
+        android:paddingEnd="32dp"
+        android:gravity="center_vertical"
+        android:textColor="#FF546E7A"
+        android:textSize="12sp"
+        android:text="ADB ○ Disconnected — tap Harnessing Engine to set up"/>
+
     <!-- Menu list — ListView for reliable D-pad navigation -->
     <ListView
         android:id="@+id/list_menu"

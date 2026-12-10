@@ -87,6 +87,11 @@
         <activity android:name=".ui.BackupActivity" android:exported="true" />
         <activity android:name=".ui.OptimizeActivity" android:exported="true" />
         <activity android:name=".ui.AutoStartActivity" android:exported="true" />
+        <activity android:name=".ui.AdbSetupWizardActivity"  android:exported="true" />
+        <activity android:name=".ui.AdbConsoleActivity"    android:exported="true" />
+        <activity android:name=".ui.FireTvUnlockActivity"  android:exported="true" />
+        <activity android:name=".ui.XiaomiTvUnlockActivity" android:exported="true" />
+
         <activity
             android:name=".ui.VideoPlayerActivity"
             android:exported="true"
