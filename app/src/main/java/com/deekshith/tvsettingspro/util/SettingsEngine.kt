@@ -19,6 +19,12 @@ object SettingsEngine {
 
     enum class Table { SYSTEM, SECURE, GLOBAL }
 
+    sealed class SettingResult {
+        data class Value(val value: String) : SettingResult()
+        object NotSet : SettingResult()
+        data class Error(val cause: Throwable) : SettingResult()
+    }
+
     private fun uri(table: Table): Uri = when (table) {
         Table.SYSTEM -> Settings.System.CONTENT_URI
         Table.SECURE -> Settings.Secure.CONTENT_URI
@@ -58,6 +64,20 @@ object SettingsEngine {
                 Table.GLOBAL -> Settings.Global.getString(cr, key)
             }
         } catch (_: Exception) { null }
+    }
+
+    fun getResult(ctx: Context, table: Table, key: String): SettingResult {
+        val cr = ctx.contentResolver
+        return try {
+            val raw = when (table) {
+                Table.SYSTEM -> Settings.System.getString(cr, key)
+                Table.SECURE -> Settings.Secure.getString(cr, key)
+                Table.GLOBAL -> Settings.Global.getString(cr, key)
+            }
+            if (raw == null) SettingResult.NotSet else SettingResult.Value(raw)
+        } catch (e: Exception) {
+            SettingResult.Error(e)
+        }
     }
 
     fun put(ctx: Context, table: Table, key: String, value: String): Boolean {

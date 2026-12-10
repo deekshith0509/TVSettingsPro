@@ -88,7 +88,9 @@ class AdBlockerActivity : BaseSettingsActivity() {
         if (log.isEmpty()) {
             items += SettingsItem.Row("No blocked queries yet", "", null)
         } else {
-            log.forEach { domain -> items += SettingsItem.Row(domain, "BLOCKED", null) }
+            log.forEach { entry ->
+                items += SettingsItem.Row(entry.domain, "BLOCKED [${entry.rule}]", null)
+            }
         }
 
         adapter.update(items)

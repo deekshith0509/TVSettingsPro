@@ -110,6 +110,37 @@ object NetworkUtils {
         } catch (_: Exception) { null }
     }
 
+    /** True if the device currently has internet connectivity. Uses NetworkCapabilities on API 23+. */
+    @Suppress("DEPRECATION")
+    fun isConnected(ctx: Context): Boolean {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        return if (android.os.Build.VERSION.SDK_INT >= 23) {
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } else {
+            cm.activeNetworkInfo?.isConnected == true
+        }
+    }
+
+    /** Active transport type: "Wi-Fi", "Ethernet", "Cellular", "Offline", or "Unknown". */
+    @Suppress("DEPRECATION")
+    fun connectionType(ctx: Context): String {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        return if (android.os.Build.VERSION.SDK_INT >= 23) {
+            val network = cm.activeNetwork ?: return "Offline"
+            val caps = cm.getNetworkCapabilities(network) ?: return "Unknown"
+            when {
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)     -> "Wi-Fi"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Cellular"
+                else -> "Unknown"
+            }
+        } else {
+            cm.activeNetworkInfo?.typeName ?: "Unknown"
+        }
+    }
+
     private fun parseDefaultGateway(): String? {
         return try {
             val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", "ip route show"))

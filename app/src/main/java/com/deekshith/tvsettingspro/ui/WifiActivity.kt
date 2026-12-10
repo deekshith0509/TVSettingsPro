@@ -37,7 +37,23 @@ class WifiActivity : BaseSettingsActivity() {
     override fun onResume() {
         super.onResume()
         registerReceiver(scanReceiver, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
-        wm.startScan()
+        // ACCESS_FINE_LOCATION is required to receive scan results on API 23+
+        if (android.os.Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION), 1)
+        } else {
+            @Suppress("DEPRECATION") wm.startScan()
+        }
+    }
+
+    override fun onRequestPermissionsResult(reqCode: Int, perms: Array<String>, grants: IntArray) {
+        if (reqCode == 1 && grants.isNotEmpty() &&
+            grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            @Suppress("DEPRECATION") wm.startScan()
+        } else {
+            Toast.makeText(this, "Location permission required for Wi-Fi scanning", Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onPause() {

@@ -95,4 +95,8 @@ object AdbProtocol {
     fun makeOkay(lid: Int, rid: Int)    = Message(CMD_OKAY, lid, rid)
     fun makeClose(lid: Int, rid: Int)   = Message(CMD_CLSE, lid, rid)
     fun makeWrite(lid: Int, rid: Int, data: ByteArray) = Message(CMD_WRTE, lid, rid, data)
+
+    fun magic(cmd: Int): Int = cmd.inv()
+    fun checksum(data: ByteArray): Int =
+        data.fold(0L) { acc, b -> acc + (b.toLong() and 0xFF) }.toInt()
 }

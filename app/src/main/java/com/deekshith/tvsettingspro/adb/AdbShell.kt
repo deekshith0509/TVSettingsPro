@@ -116,14 +116,9 @@ class AdbShell(private val conn: AdbConnection) {
 
     fun grantLauncherExtras(pkg: String) {
         runCatching { exec("appops set $pkg AUTO_START allow") }
-        runCatching { exec("appops write-settings") }
-        runCatching {
-            exec("settings put secure enabled_notification_listeners $pkg")
-        }
-        runCatching {
-            exec("settings put secure enabled_accessibility_services $pkg")
-            exec("settings put secure accessibility_enabled 1")
-        }
+        // Do NOT overwrite enabled_notification_listeners or enabled_accessibility_services —
+        // those are colon-delimited lists; a bare package name overwrites all existing entries
+        // (e.g. TalkBack, assistive tools). Grant only the appop, not the full list.
     }
 
     // ── Sideloading ───────────────────────────────────────────────────────────
@@ -222,10 +217,16 @@ class AdbShell(private val conn: AdbConnection) {
     fun replacePatchwall(launcherPkg: String, launcherActivity: String): String {
         setHomeLauncher(launcherPkg, launcherActivity)
         Thread.sleep(500)
+        // Verify the replacement actually became the HOME resolver before disabling originals.
+        // If the resolve fails, we abort rather than leaving the user with no Home button.
+        val resolved = exec("pm resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+        if (!resolved.contains(launcherPkg)) {
+            return "ABORTED: $launcherPkg not resolved as HOME (got: ${resolved.take(120)}). Original launchers preserved."
+        }
         disablePackage("com.google.android.tvlauncher")
         Thread.sleep(300)
         disablePackage("com.mitv.tvhome.atv")
-        return exec("pm resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+        return resolved
     }
 
     fun restorePatchwall() {

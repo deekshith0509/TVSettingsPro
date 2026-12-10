@@ -19,6 +19,13 @@ object MediaScanner {
 
     enum class Kind { VIDEO, AUDIO, IMAGE, DIR, OTHER }
 
+    sealed class ScanState {
+        data class OK(val entries: List<Entry>) : ScanState()
+        object Empty : ScanState()
+        object Unreadable : ScanState()
+        object Denied : ScanState()
+    }
+
     data class Entry(val file: File, val kind: Kind) {
         val name: String get() = file.name
         val isDir: Boolean get() = kind == Kind.DIR
@@ -85,6 +92,22 @@ object MediaScanner {
     /** List a directory: folders first, then media files, hiding junk. */
     fun list(dir: File): List<Entry> {
         val files = dir.listFiles() ?: return emptyList()
+        return buildEntries(files)
+    }
+
+    /** List a directory and return a typed [ScanState] distinguishing empty / unreadable / denied. */
+    fun scan(dir: File): ScanState {
+        if (!dir.exists()) return ScanState.Unreadable
+        val files = try {
+            dir.listFiles()
+        } catch (_: SecurityException) {
+            return ScanState.Denied
+        } ?: return ScanState.Unreadable
+        val entries = buildEntries(files)
+        return if (entries.isEmpty()) ScanState.Empty else ScanState.OK(entries)
+    }
+
+    private fun buildEntries(files: Array<File>): List<Entry> {
         val dirs = files.filter { it.isDirectory && !it.isHidden }
             .sortedBy { it.name.lowercase() }
             .map { Entry(it, Kind.DIR) }

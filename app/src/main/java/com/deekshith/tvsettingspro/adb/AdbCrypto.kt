@@ -21,18 +21,32 @@ object AdbCrypto {
     fun loadOrGenerate(filesDir: File): KeyPair {
         val privFile = File(filesDir, "adbkey")
         val pubFile  = File(filesDir, "adbkey.pub")
+        // Validate both files present and form a consistent pair before trusting them
         if (privFile.exists() && pubFile.exists()) {
             runCatching {
                 val kf   = KeyFactory.getInstance("RSA")
                 val priv = kf.generatePrivate(PKCS8EncodedKeySpec(privFile.readBytes()))
                 val pub  = kf.generatePublic(X509EncodedKeySpec(pubFile.readBytes())) as RSAPublicKey
-                return KeyPair(priv, pub)
+                // Quick consistency check: sign a known token and verify — catches mismatched pairs
+                val testToken = ByteArray(20) { it.toByte() }
+                val sig = signToken(testToken, priv)
+                val verifier = java.security.Signature.getInstance("SHA1withRSA")
+                verifier.initVerify(pub)
+                verifier.update(testToken)
+                if (verifier.verify(sig)) return KeyPair(priv, pub)
             }
+            // Inconsistent pair — delete and regenerate
+            privFile.delete(); pubFile.delete()
         }
         val kg = KeyPairGenerator.getInstance("RSA").apply { initialize(KEY_BITS) }
         val kp = kg.generateKeyPair()
-        privFile.writeBytes(kp.private.encoded)
-        pubFile.writeBytes(kp.public.encoded)
+        // Write to temp files first, then rename atomically to avoid partial-write mismatch
+        val privTmp = File(filesDir, "adbkey.tmp")
+        val pubTmp  = File(filesDir, "adbkey.pub.tmp")
+        privTmp.writeBytes(kp.private.encoded)
+        pubTmp.writeBytes(kp.public.encoded)
+        privTmp.renameTo(privFile)
+        pubTmp.renameTo(pubFile)
         return KeyPair(kp.private, kp.public as RSAPublicKey)
     }
 

@@ -40,9 +40,16 @@ class BackupActivity : BaseSettingsActivity() {
     }
 
     private fun targetDir(): File {
-        // Prefer a removable volume; fall back to internal.
-        val usb = MediaScanner.roots().firstOrNull { MediaScanner.isRemovable(it) }
-        val dir = File(usb ?: android.os.Environment.getExternalStorageDirectory(), "TVSettingsPro")
+        // Default to private internal storage — settings data is sensitive.
+        // USB export is offered as an explicit opt-in, not the default.
+        val dir = File(filesDir, "backups")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    private fun targetDirUsb(): File? {
+        val usb = MediaScanner.roots().firstOrNull { MediaScanner.isRemovable(it) } ?: return null
+        val dir = File(usb, "TVSettingsPro")
         if (!dir.exists()) dir.mkdirs()
         return dir
     }
@@ -132,7 +139,13 @@ class BackupActivity : BaseSettingsActivity() {
         Thread {
             var applied = 0; var skipped = 0
             try {
-                val root = JSONObject(file.readText())
+                // Validate file size and JSON structure before touching any setting
+                if (file.length() > 10_485_760L) throw IllegalArgumentException("Backup file too large (>10 MB)")
+                val text = file.readText()
+                val root = JSONObject(text)   // throws if malformed
+                // Validate expected schema keys exist
+                if (!root.has("settings_global") && !root.has("settings_secure") && !root.has("settings_system"))
+                    throw IllegalArgumentException("File does not look like a TVSettingsPro backup (missing settings keys)")
                 for (t in SettingsEngine.Table.values()) {
                     val obj = root.optJSONObject("settings_${t.name.lowercase()}") ?: continue
                     val it2 = obj.keys()
@@ -145,7 +158,13 @@ class BackupActivity : BaseSettingsActivity() {
                 root.optJSONArray("adblock_custom")?.let { arr ->
                     for (i in 0 until arr.length()) AdBlockVpnService.addCustom(this, arr.optString(i))
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                handler.post {
+                    Toast.makeText(this, "Restore failed: ${e.message?.take(80)}", Toast.LENGTH_LONG).show()
+                    buildList()
+                }
+                return@Thread
+            }
             handler.post {
                 Toast.makeText(this, "Restored: $applied applied, $skipped skipped", Toast.LENGTH_LONG).show()
                 buildList()

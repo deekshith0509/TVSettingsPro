@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- External files dir: getExternalFilesDir(null) — used for APK downloads -->
+    <external-files-path name="apk_downloads" path="." />
+    <!-- Cache dir: cacheDir — fallback for APK staging -->
+    <cache-path name="apk_cache" path="." />
+</paths>

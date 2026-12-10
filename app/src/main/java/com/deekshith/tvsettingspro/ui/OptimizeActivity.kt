@@ -119,11 +119,11 @@ class OptimizeActivity : BaseSettingsActivity() {
         steps.append("cache cleared")
 
         handler.postDelayed({
-            val freed = (memAvailMb() - beforeRam).coerceAtLeast(0)
-            lastReport = "+${freed}MB RAM • $steps"
+            val freed = memAvailMb() - beforeRam
+            lastReport = "${if (freed >= 0) "+$freed" else "$freed"}MB RAM • $steps"
             AlertDialog.Builder(this)
                 .setTitle("Optimized ✓")
-                .setMessage("$steps\n\nRAM freed: ~${freed} MB\n\nTip: for the biggest gain, remove " +
+                .setMessage("$steps\n\nRAM delta: ${if (freed >= 0) "+$freed" else "$freed"} MB\n\nTip: for the biggest gain, remove " +
                     "boot-time bloat (Facebook / Prime) listed below - it stops them running from startup.")
                 .setPositiveButton("OK", null)
                 .show()

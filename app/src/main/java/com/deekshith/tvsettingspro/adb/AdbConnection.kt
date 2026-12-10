@@ -92,11 +92,26 @@ class AdbConnection(
         }
     }
 
+    /** Structured result from execResult(); use exec() for simple string results. */
+    data class CommandResult(
+        val output: String,
+        val timedOut: Boolean,
+        val durationMs: Long
+    )
+
     /**
      * Open a shell stream, run [cmd], collect output until CLSE, return trimmed result.
      * Runs on the calling thread — do NOT call on the main thread.
      */
-    fun exec(cmd: String, timeoutMs: Long = 15_000): String {
+    fun exec(cmd: String, timeoutMs: Long = 15_000): String = execResult(cmd, timeoutMs).output
+
+    fun execResult(cmd: String, timeoutMs: Long = 15_000): CommandResult {
+        val start = System.currentTimeMillis()
+        val raw = execRaw(cmd, timeoutMs)
+        return CommandResult(raw.first, raw.second, System.currentTimeMillis() - start)
+    }
+
+    private fun execRaw(cmd: String, timeoutMs: Long): Pair<String, Boolean> {
         val lid    = nextId.getAndIncrement()
         val stream = Stream(lid)
         streams[lid] = stream
@@ -105,11 +120,9 @@ class AdbConnection(
             AdbProtocol.writeMessage(out, AdbProtocol.makeOpen(lid, "shell:$cmd"))
         }
 
-        // Wait for CLSE (server signals end-of-command)
         val completed = stream.closedLatch.await(timeoutMs, TimeUnit.MILLISECONDS)
         streams.remove(lid)
 
-        // Bug 8 fix: on timeout, send CLSE so adbd terminates the shell process server-side
         if (!completed && stream.remoteId != 0) {
             runCatching {
                 synchronized(out) {
@@ -118,10 +131,9 @@ class AdbConnection(
             }
         }
 
-        // Drain all queued WRTE chunks
         val sb = StringBuilder()
         while (true) sb.append(String(stream.output.poll() ?: break, Charsets.UTF_8))
-        return sb.toString().trimEnd()
+        return sb.toString().trimEnd() to !completed
     }
 
     private fun startReadLoop() {

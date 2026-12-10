@@ -7,7 +7,6 @@ import android.util.Log
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.*
-import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -133,14 +132,23 @@ class AdBlockVpnService : VpnService() {
         @Volatile
         var customBlocked: Set<String> = emptySet()
 
-        val blockedQueries = mutableListOf<String>()
+        data class BlockedEntry(val domain: String, val rule: String, val tsMs: Long = System.currentTimeMillis())
+
+        val blockedQueries = mutableListOf<BlockedEntry>()
         var isRunning = AtomicBoolean(false)
         val totalBlocked = java.util.concurrent.atomic.AtomicInteger(0)
 
-        fun isDomainBlocked(domain: String): Boolean {
+        fun isDomainBlocked(domain: String): Boolean = isDomainBlockedWithRule(domain) != null
+
+        /** Returns (true, ruleCategory) if blocked, null if allowed. */
+        fun isDomainBlockedWithRule(domain: String): Pair<Boolean, String>? {
             val d = domain.lowercase().trimEnd('.')
             val hit = { blocked: String -> d == blocked || d.endsWith(".$blocked") }
-            return BLOCKED_DOMAINS.any(hit) || customBlocked.any(hit)
+            return when {
+                customBlocked.any(hit)    -> true to "custom"
+                BLOCKED_DOMAINS.any(hit)  -> true to "built-in"
+                else -> null
+            }
         }
 
         /** Total number of block rules currently active. */
@@ -181,6 +189,7 @@ class AdBlockVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     private var running = false
     private var dnsThread: Thread? = null
+    private val dnsQueryExecutor = java.util.concurrent.Executors.newCachedThreadPool()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -195,6 +204,10 @@ class AdBlockVpnService : VpnService() {
     }
 
     private fun startVpn() {
+        if (running) {
+            Log.i(TAG, "startVpn: already running, ignoring duplicate start")
+            return
+        }
         try {
             val builder = Builder()
             builder.setSession("TV Ad Blocker")
@@ -237,8 +250,9 @@ class AdBlockVpnService : VpnService() {
     }
 
     /**
-     * Reads DNS UDP packets from the TUN, filters blocked domains (returns
-     * NXDOMAIN), and forwards allowed queries to the real upstream DNS.
+     * Reads DNS UDP packets from the TUN, filters blocked domains (returns NXDOMAIN),
+     * and forwards allowed queries to the real upstream DNS on a per-query thread so
+     * the read loop is never blocked waiting for a network response.
      *
      * Packet format: IPv4 UDP DNS. TUN gives us raw IP packets.
      */
@@ -247,74 +261,84 @@ class AdBlockVpnService : VpnService() {
         val inStream = FileInputStream(fd)
         val outStream = FileOutputStream(fd)
         val pkt = ByteArray(32767)
-        val buf = ByteBuffer.wrap(pkt)
 
         while (running) {
             try {
                 val len = inStream.read(pkt)
                 if (len <= 0) { Thread.sleep(10); continue }
 
-                buf.limit(len)
-                buf.position(0)
-
-                // Parse IPv4 header (minimum 20 bytes)
-                if (len < 28) continue
+                // IPv4 minimum: 20-byte header + 8-byte UDP header + 12-byte DNS header
+                if (len < 40) continue
                 val ipVer = (pkt[0].toInt() and 0xF0) shr 4
                 if (ipVer != 4) continue
                 val protocol = pkt[9].toInt() and 0xFF
                 if (protocol != 17) continue // not UDP
 
                 val ipHeaderLen = (pkt[0].toInt() and 0x0F) * 4
-                if (len < ipHeaderLen + 8) continue
+                if (ipHeaderLen < 20 || len < ipHeaderLen + 8) continue
+
+                // Validate total IP length from header
+                val ipTotalLen = ((pkt[2].toInt() and 0xFF) shl 8) or (pkt[3].toInt() and 0xFF)
+                if (ipTotalLen > len) continue
 
                 // UDP header
                 val dstPort = ((pkt[ipHeaderLen + 2].toInt() and 0xFF) shl 8) or
                               (pkt[ipHeaderLen + 3].toInt() and 0xFF)
                 if (dstPort != 53) continue // not DNS
 
+                // Validate UDP length from its header field (includes 8-byte header)
+                val udpTotalLen = ((pkt[ipHeaderLen + 4].toInt() and 0xFF) shl 8) or
+                                  (pkt[ipHeaderLen + 5].toInt() and 0xFF)
+                if (udpTotalLen < 20) continue // 8-byte UDP header + 12-byte DNS min
                 val udpPayloadOffset = ipHeaderLen + 8
-                val udpPayloadLen = len - udpPayloadOffset
+                val udpPayloadLen = udpTotalLen - 8
+                if (udpPayloadOffset + udpPayloadLen > len) continue
                 if (udpPayloadLen < 12) continue
 
-                val dnsPayload = pkt.copyOfRange(udpPayloadOffset, len)
+                val dnsPayload = pkt.copyOfRange(udpPayloadOffset, udpPayloadOffset + udpPayloadLen)
+                val srcPort = extractSrcPort(pkt, ipHeaderLen) // capture before pkt is reused
 
-                // Parse DNS query domain
                 val domain = parseDnsQueryDomain(dnsPayload)
                 Log.d(TAG, "DNS query: $domain")
 
-                if (domain != null && isDomainBlocked(domain)) {
-                    Log.i(TAG, "BLOCKED: $domain")
+                val blockResult = if (domain != null) isDomainBlockedWithRule(domain) else null
+                if (blockResult != null) {
+                    val (_, rule) = blockResult
+                    Log.i(TAG, "BLOCKED [$rule]: $domain")
                     totalBlocked.incrementAndGet()
                     synchronized(blockedQueries) {
-                        blockedQueries.add(0, domain)
+                        blockedQueries.add(0, BlockedEntry(domain!!, rule))
                         if (blockedQueries.size > 50) blockedQueries.removeAt(50)
                     }
-                    // Send NXDOMAIN response back
                     val nxResp = buildNxDomainResponse(dnsPayload)
                     val respPacket = buildIpUdpPacket(
                         srcIp = byteArrayOf(10, 0, 0, 2),
                         dstIp = byteArrayOf(10, 0, 0, 1),
                         srcPort = 53,
-                        dstPort = extractSrcPort(pkt, ipHeaderLen),
+                        dstPort = srcPort,
                         payload = nxResp
                     )
-                    outStream.write(respPacket)
+                    synchronized(outStream) { outStream.write(respPacket) }
                 } else {
-                    // Forward to real upstream DNS and relay response
-                    try {
-                        val response = queryUpstreamDns(dnsPayload, upstreamDns)
-                        if (response != null) {
-                            val respPacket = buildIpUdpPacket(
-                                srcIp = byteArrayOf(10, 0, 0, 2),
-                                dstIp = byteArrayOf(10, 0, 0, 1),
-                                srcPort = 53,
-                                dstPort = extractSrcPort(pkt, ipHeaderLen),
-                                payload = response
-                            )
-                            outStream.write(respPacket)
+                    // Forward to real upstream DNS on a background thread to avoid blocking the read loop.
+                    val querySnapshot = dnsPayload
+                    val capturedDns = upstreamDns
+                    dnsQueryExecutor.submit {
+                        try {
+                            val response = queryUpstreamDns(querySnapshot, capturedDns)
+                            if (response != null) {
+                                val respPacket = buildIpUdpPacket(
+                                    srcIp = byteArrayOf(10, 0, 0, 2),
+                                    dstIp = byteArrayOf(10, 0, 0, 1),
+                                    srcPort = 53,
+                                    dstPort = srcPort,
+                                    payload = response
+                                )
+                                synchronized(outStream) { outStream.write(respPacket) }
+                            }
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Upstream DNS error for $domain: ${e.message}")
                         }
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Upstream DNS error for $domain: ${e.message}")
                     }
                 }
             } catch (e: InterruptedException) {
@@ -447,6 +471,7 @@ class AdBlockVpnService : VpnService() {
         isRunning.set(false)
         dnsThread?.interrupt()
         dnsThread = null
+        dnsQueryExecutor.shutdownNow()
         try { vpnInterface?.close() } catch (e: Exception) { }
         vpnInterface = null
         getSharedPreferences("tvsettings", MODE_PRIVATE).edit()

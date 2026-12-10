@@ -11,8 +11,8 @@ android {
         applicationId "com.deekshith.tvsettingspro"
         minSdk 22
         targetSdk 33
-        versionCode 3
-        versionName "2.1.0"
+        versionCode 4
+        versionName "2.2.0"
     }
 
     signingConfigs {
@@ -34,7 +34,9 @@ android {
             minifyEnabled false
         }
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release.storeFile ? signingConfigs.release : signingConfigs.debug
         }
     }
@@ -50,6 +52,9 @@ android {
 }
 
 dependencies {
-    // Minimal - no AndroidX, pure Android framework
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.23'
+    // FileProvider for safe APK/media URI handoffs on API 24+ (no other AndroidX used)
+    implementation 'androidx.core:core:1.9.0'
+
+    testImplementation 'junit:junit:4.13.2'
 }

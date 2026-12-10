@@ -191,11 +191,20 @@ class YouTubeHubActivity : BaseSettingsActivity() {
             }
             android.util.Log.i("YTHub", "downloaded to ${apk?.absolutePath} exists=${apk?.exists()} size=${apk?.length()}")
             handler.post {
-                if (apk == null || !apk.exists()) { fail("Download failed"); return@post }
+                if (apk == null || !apk.exists() || apk.length() == 0L) {
+                    fail("Download failed or file is empty"); return@post
+                }
                 try {
+                    val uri = if (android.os.Build.VERSION.SDK_INT >= 24) {
+                        androidx.core.content.FileProvider.getUriForFile(
+                            this, "$packageName.provider", apk
+                        )
+                    } else {
+                        @Suppress("DEPRECATION") Uri.fromFile(apk)
+                    }
                     val intent = Intent(Intent.ACTION_VIEW)
-                    intent.setDataAndType(Uri.fromFile(apk), "application/vnd.android.package-archive")
-                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                     startActivity(intent)
                     setToolbarInfo("Installer opened")
                 } catch (e: Exception) {

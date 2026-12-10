@@ -254,15 +254,24 @@ object CapabilityRegistry {
     //  POST-CONNECTION SETUP
     // ═══════════════════════════════════════════════════════════════════════════
 
-    fun setup(shell: AdbShell, ctx: Context): Capabilities {
+    /**
+     * Post-connection setup: grants declared permissions, probes identity.
+     *
+     * @param applyOptionalTweaks when true, also silences the ADB notification
+     *   and enables stay-awake-while-charging. These are convenience defaults
+     *   shown to the user in AdbSetupWizardActivity before being applied.
+     */
+    fun setup(shell: AdbShell, ctx: Context, applyOptionalTweaks: Boolean = false): Capabilities {
         val pkg = ctx.packageName
 
         // Grant all declared permissions
         for (perm in GRANT_LIST) runCatching { shell.grantPermission(pkg, perm) }
 
-        // Silence ADB notification bubble
-        runCatching { shell.setGlobal("adb_notification", "0") }
-        runCatching { shell.setGlobal("stay_on_while_plugged_in", "7") }
+        // Optional convenience tweaks — only applied with explicit user consent
+        if (applyOptionalTweaks) {
+            runCatching { shell.setGlobal("adb_notification", "0") }
+            runCatching { shell.setGlobal("stay_on_while_plugged_in", "7") }
+        }
 
         // Probe device identity
         val profile = runCatching { DeviceProfile.detect(shell) }.getOrNull()
@@ -287,6 +296,34 @@ object CapabilityRegistry {
 
     fun disablePackages(shell: AdbShell, pkgs: List<String>): Map<String, String> =
         pkgs.associateWith { pkg -> runCatching { shell.disablePackage(pkg) }.getOrElse { "Error: ${it.message}" } }
+
+    /**
+     * Device-profile-aware variant. Silently skips packages that don't belong to the
+     * detected device brand — prevents FireTV packages being sent to a Xiaomi device
+     * and vice versa, which would waste time and produce misleading "not found" errors.
+     */
+    fun disablePackages(shell: AdbShell, pkgs: List<String>, profile: DeviceProfile): Map<String, String> {
+        val filtered = pkgs.filter { isRelevantForDevice(it, profile) }
+        return disablePackages(shell, filtered)
+    }
+
+    private val fireTvPkgSet: Set<String> by lazy {
+        (FIRETV_ADS_AND_PROMO + FIRETV_ACR_AND_TRACKING + FIRETV_TELEMETRY +
+         FIRETV_ALEXA_BACKGROUND + FIRETV_CLOUD_SYNC + FIRETV_OTA_NAG + FIRETV_DEMOS_AND_STUBS)
+        .map { it.pkg }.toSet()
+    }
+
+    private val xiaomiPkgSet: Set<String> by lazy {
+        (XIAOMI_ANALYTICS + XIAOMI_PATCHWALL + XIAOMI_BACKGROUND_SERVICES +
+         XIAOMI_PRELOADED_JUNK + XIAOMI_GOOGLE_WEIGHT)
+        .map { it.pkg }.toSet()
+    }
+
+    private fun isRelevantForDevice(pkg: String, profile: DeviceProfile): Boolean {
+        if (pkg in fireTvPkgSet && !profile.isFireTv) return false
+        if (pkg in xiaomiPkgSet && !profile.isXiaomi) return false
+        return true
+    }
 
     fun restorePackages(shell: AdbShell, pkgs: List<String>): Map<String, String> =
         pkgs.associateWith { pkg -> runCatching { shell.enablePackage(pkg) }.getOrElse { "Error: ${it.message}" } }

@@ -39,6 +39,8 @@ class AdbConnectionManager(ctx: Context) {
     var shell: AdbShell? = null; private set
     var lastError: String = ""; private set
     @Volatile private var machineRunning = false
+    // Generation counter: each connect() call gets a unique ID; stale workers self-cancel
+    private val generation = java.util.concurrent.atomic.AtomicInteger(0)
 
     // Known apps that may listen on port 5555 and block adbd
     private val KNOWN_PORT_BLOCKERS = listOf(
@@ -57,10 +59,10 @@ class AdbConnectionManager(ctx: Context) {
     fun setListener(l: Listener?) { listener = l }
 
     fun connect(approvalTimeoutMs: Long = 60_000) {
-        // Bug 4 fix: machineRunning guards against double-spawn (e.g. retry() during KILLING_CONFLICT)
         if (machineRunning) return
         machineRunning = true
-        Thread({ runMachine(approvalTimeoutMs) }, "adb-mgr").also { it.isDaemon = true; it.start() }
+        val gen = generation.incrementAndGet()
+        Thread({ runMachine(approvalTimeoutMs, gen) }, "adb-mgr-$gen").also { it.isDaemon = true; it.start() }
     }
 
     fun disconnect() {
@@ -123,7 +125,11 @@ class AdbConnectionManager(ctx: Context) {
         msg.command == AdbProtocol.CMD_AUTH
     }.getOrDefault(false)
 
-    private fun runMachine(approvalTimeoutMs: Long) {
+    private fun runMachine(approvalTimeoutMs: Long, myGen: Int = 0) {
+        // Stale workers (from before a retry/disconnect) self-cancel via generation check
+        fun isCurrent() = myGen == 0 || generation.get() == myGen
+        if (!isCurrent()) return   // superseded by a newer connect() call
+
         // ── 1. DETECTING ───────────────────────────────────────────────────────
         setState(State.DETECTING, "Checking ADB daemon status…")
 

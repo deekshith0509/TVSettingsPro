@@ -17,15 +17,23 @@ import android.content.pm.PackageManager
  */
 object AppScanner {
 
+    enum class Severity { HIGH, MEDIUM, LOW }
+
+    /** How certain we are that this finding reflects a real threat vs. normal behavior. */
+    enum class Confidence {
+        CONFIRMED,      // matched a known proxyware/miner pattern
+        HEURISTIC,      // flagged by permission combination
+        INFORMATIONAL   // boot-registered service — normal behavior, surfaced for transparency
+    }
+
     data class Finding(
         val packageName: String,
         val label: String,
         val isSystem: Boolean,
         val reasons: List<String>,
-        val severity: Severity
+        val severity: Severity,
+        val confidence: Confidence = Confidence.HEURISTIC
     )
-
-    enum class Severity { HIGH, MEDIUM, LOW }
 
     // Substrings of package names strongly associated with residential proxyware
     // / bandwidth-selling SDKs seen bundled on cheap Android TV boxes.
@@ -99,7 +107,8 @@ object AppScanner {
             if (isSystem && essential) continue
             val label = try { pm.getApplicationLabel(ai).toString() } catch (_: Exception) { pkg }
             val sev = if (isBloat(pkg)) Severity.MEDIUM else Severity.LOW
-            out[pkg] = Finding(pkg, label, isSystem, listOf("Auto-starts at boot (background)"), sev)
+            out[pkg] = Finding(pkg, label, isSystem, listOf("Auto-starts at boot (background)"), sev,
+                Confidence.INFORMATIONAL)
         }
         return out.values.sortedWith(compareBy({ it.severity.ordinal }, { it.label.lowercase() }))
     }
@@ -115,25 +124,28 @@ object AppScanner {
 
             val reasons = mutableListOf<String>()
             var severity = Severity.LOW
+            var confidence = Confidence.HEURISTIC
             val pkgLower = app.packageName.lowercase()
             val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
 
-            // 1. Proxyware name match -> HIGH
+            // 1. Proxyware name match -> HIGH / CONFIRMED
             PROXYWARE_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
                 reasons += "Proxyware keyword: '$it'"
                 severity = Severity.HIGH
+                confidence = Confidence.CONFIRMED
             }
-            // 2. Miner -> HIGH
+            // 2. Miner -> HIGH / CONFIRMED
             MINER_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
                 reasons += "Crypto-miner keyword: '$it'"
                 severity = Severity.HIGH
+                confidence = Confidence.CONFIRMED
             }
-            // 3. VPN / tunnel -> MEDIUM (could be legit, but relevant on a TV)
+            // 3. VPN / tunnel -> MEDIUM / HEURISTIC (could be legit)
             VPN_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
                 reasons += "VPN/tunnel keyword: '$it'"
                 if (severity != Severity.HIGH) severity = Severity.MEDIUM
             }
-            // 4. Adware -> MEDIUM
+            // 4. Adware -> MEDIUM / HEURISTIC
             ADWARE_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
                 reasons += "Adware keyword: '$it'"
                 if (severity != Severity.HIGH) severity = Severity.MEDIUM
@@ -162,7 +174,8 @@ object AppScanner {
                     label = try { pm.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName },
                     isSystem = isSystem,
                     reasons = reasons,
-                    severity = severity
+                    severity = severity,
+                    confidence = confidence
                 )
             }
         }
