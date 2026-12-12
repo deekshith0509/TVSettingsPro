@@ -16,8 +16,10 @@ android {
     }
 
     signingConfigs {
-        // Production: set KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD env vars.
-        // Falls back to debug signing when env vars are absent (local dev / unsigned CI).
+        // Production: set KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD env vars
+        // (GitHub secrets) to sign with your own key. Falls back to the committed
+        // keystore below so every build — local or CI — uses the same signing key
+        // and installs over previous versions (no forced uninstall).
         release {
             def ksPath = System.getenv("KEYSTORE_PATH")
             if (ksPath) {
@@ -25,6 +27,11 @@ android {
                 storePassword System.getenv("KEYSTORE_PASSWORD")
                 keyAlias      System.getenv("KEY_ALIAS")
                 keyPassword   System.getenv("KEY_PASSWORD")
+            } else {
+                storeFile     file("keystore/tvsettingspro-release.keystore")
+                storePassword "android"
+                keyAlias      "tvsettingspro"
+                keyPassword   "android"
             }
         }
     }
