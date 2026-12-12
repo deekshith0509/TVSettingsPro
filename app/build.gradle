@@ -20,6 +20,8 @@ android {
         // as GitHub repository secrets (Settings → Secrets and variables → Actions).
         // These are your "global variables" for signing — every CI build uses the
         // same key so APKs install over previous versions (no forced uninstall).
+        // Falls back to the committed keystore when secrets are absent so CI
+        // always builds a signed release APK that installs over older versions.
         release {
             def ksPath = System.getenv("KEYSTORE_PATH")
             if (ksPath) {
@@ -27,6 +29,11 @@ android {
                 storePassword System.getenv("KEYSTORE_PASSWORD")
                 keyAlias      System.getenv("KEY_ALIAS")
                 keyPassword   System.getenv("KEY_PASSWORD")
+            } else {
+                storeFile     file("keystore/tvsettingspro-release.keystore")
+                storePassword "android"
+                keyAlias      "tvsettingspro"
+                keyPassword   "android"
             }
         }
     }
