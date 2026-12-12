@@ -129,6 +129,12 @@ class PowerToolsActivity : BaseSettingsActivity() {
         val cur = SettingsEngine.get(this, spec.table, spec.key)
         val isOn = cur == spec.onValue
         val newVal = if (isOn) "0" else spec.onValue
+        if (spec.key == "adb_enabled" && newVal == "0") {
+            AlertDialog.Builder(this).setTitle("Turn ADB off?").setMessage("This app loses its shell until ADB is re-enabled.")
+                .setPositiveButton("Turn off") { _, _ -> SettingsEngine.put(this, spec.table, spec.key, newVal); buildList() }
+                .setNegativeButton("Cancel", null).show()
+            return
+        }
         val ok = SettingsEngine.put(this, spec.table, spec.key, newVal)
         if (!ok) Toast.makeText(this, "Write failed (need grant?)", Toast.LENGTH_SHORT).show()
         buildList()
@@ -147,27 +153,18 @@ class PowerToolsActivity : BaseSettingsActivity() {
             }.show()
     }
 
-    private fun enableAdbWifi() {
-        if (!secureOn()) { showGrantCommand(); return }
-        // adb_enabled + tcp port. Port prop needs adbd restart; we set what we can.
-        SettingsEngine.put(this, SettingsEngine.Table.GLOBAL, "adb_enabled", "1")
-        AlertDialog.Builder(this)
-            .setTitle("ADB over Wi-Fi")
-            .setMessage("ADB debugging enabled.\n\nTo expose it on the network run once:\n\n" +
-                "adb tcpip 5555\n\nThen connect from your PC:\n\nadb connect <TV-IP>:5555")
-            .setPositiveButton("OK", null)
-            .show()
-        buildList()
+    private fun enableAdbWifi() = com.deekshith.tvsettingspro.adb.AdbApp.mgr(this).run {
+        connect()
+        startActivity(android.content.Intent(this@PowerToolsActivity, AdbSetupWizardActivity::class.java))
     }
 
     private fun showGrantCommand() {
         val cmd = "adb shell pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"
         val granted = secureOn()
         val msg = if (granted)
-            "Elevated access is active. This device (Android 5.1.1, SELinux off) keeps the grant after reboot.\n\nCommand used:\n$cmd"
+            "Elevated access is active and persists across reboots."
         else
-            "Run this once from a PC with ADB (reversible, no root):\n\n$cmd\n\n" +
-            "Then return here. The grant persists across reboots on this device.\n\n" +
+            "Open Harnessing Engine and accept the TV dialog once. The grant is applied automatically.\n\nManual alternative:\n$cmd\n\n" +
             "To revoke later:\nadb shell pm revoke $pkg android.permission.WRITE_SECURE_SETTINGS"
         AlertDialog.Builder(this)
             .setTitle("Elevated access")

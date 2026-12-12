@@ -140,6 +140,7 @@ class PerformanceActivity : BaseSettingsActivity() {
                 }
             }
         } catch (_: Exception) {}
+        com.deekshith.tvsettingspro.adb.AdbApp.mgr(this).shell?.let { sh -> Thread { sh.exec("am kill-all") }.start() }
         handler.postDelayed({
             val after = memInfo().availMem / 1048576L
             val freed = (after - before).coerceAtLeast(0)

@@ -40,9 +40,38 @@ abstract class BaseSettingsActivity : Activity() {
 
         listView.post {
             listView.requestFocusFromTouch()
-            listView.setSelection(0)
+            listView.setSelection(firstRow())
             listView.requestFocus()
         }
+    }
+
+    private fun firstRow() = (0 until adapter.count).firstOrNull { adapter.isEnabled(it) } ?: 0
+
+    override fun startActivity(intent: android.content.Intent) {
+        try { super.startActivity(intent) } catch (_: Exception) { toast("Not available on this Fire TV") }
+    }
+
+    protected fun toast(msg: String) = android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+
+    protected fun adb(cmd: String, done: () -> Unit = {}) {
+        val shell = com.deekshith.tvsettingspro.adb.AdbApp.mgr(this).shell ?: return toast("ADB not connected")
+        Thread {
+            val r = shell.exec(cmd, 30_000)
+            runOnUiThread {
+                toast(if (r.isBlank()) "Done" else r.take(160))
+                if (!isFinishing) done()
+            }
+        }.start()
+    }
+
+    protected fun managePackage(pkg: String, label: String, system: Boolean, done: () -> Unit) {
+        val safe = !system || com.deekshith.tvsettingspro.adb.CapabilityRegistry.FIRETV_ALL_SAFE.any { it.pkg == pkg } || com.deekshith.tvsettingspro.util.AppScanner.isBloat(pkg)
+        val d = android.app.AlertDialog.Builder(this).setTitle(label)
+            .setMessage(if (safe) pkg else "$pkg\n\nNot on the Fire TV safe list, so disabling is blocked.")
+            .setNeutralButton("Enable") { _, _ -> adb("pm enable --user 0 $pkg", done) }
+            .setNegativeButton("App info") { _, _ -> startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", pkg, null))) }
+        if (safe) d.setPositiveButton("Disable") { _, _ -> adb("pm disable-user --user 0 $pkg", done) }
+        d.show()
     }
 
     // ── Activity-level key handler — fires for ALL remote keypresses ─────────
@@ -68,7 +97,7 @@ abstract class BaseSettingsActivity : Activity() {
             }
             // DPAD_UP at top of list — move focus to Back button
             KeyEvent.KEYCODE_DPAD_UP -> {
-                if (listView.selectedItemPosition <= 0 && !backFocused) {
+                if (listView.selectedItemPosition <= firstRow() && !backFocused) {
                     findViewById<TextView>(R.id.btn_back)?.requestFocus()
                     return true
                 }
@@ -77,7 +106,7 @@ abstract class BaseSettingsActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (backFocused) {
                     listView.requestFocus()
-                    listView.setSelection(0)
+                    listView.setSelection(firstRow())
                     backFocused = false
                     return true
                 }

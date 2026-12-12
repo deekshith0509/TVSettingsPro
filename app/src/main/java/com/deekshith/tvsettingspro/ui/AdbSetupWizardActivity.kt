@@ -39,15 +39,16 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
         buildLayout()
 
         val mgr = AdbApp.mgr(this)
-        mgr.setListener(this)
+        mgr.addListener(this)
 
         val ip = NetworkUtils.wifiIp(this)
         tvIp.text = "Device IP: $ip"
 
         // If already connected just show status
         if (mgr.state == AdbConnectionManager.State.CONNECTED) {
-            onStateChanged(AdbConnectionManager.State.CONNECTED, "Already connected — ${mgr.shell?.whoami() ?: ""}")
+            onStateChanged(AdbConnectionManager.State.CONNECTED, mgr.detail)
         } else {
+            onStateChanged(mgr.state, mgr.detail)
             mgr.connect()
         }
     }
@@ -68,26 +69,6 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
                 progress.visibility = View.GONE
                 showButton(btnPrimary, "Connect", 0xFF1565C0.toInt()) { AdbApp.mgr(this).connect() }
                 showButton(btnSecondary, "Developer Options", 0xFF37474F.toInt()) { openDevOpts() }
-            }
-            AdbConnectionManager.State.DETECTING -> {
-                tvTitle.text = "ADB Engine"
-                tvStatus.text = "Detecting…"
-                setStatusColor(0xFFFFB300.toInt())
-            }
-            AdbConnectionManager.State.ENABLING_ADB -> {
-                tvStatus.text = "Enabling ADB…"
-                setStatusColor(0xFFFFB300.toInt())
-            }
-            AdbConnectionManager.State.WAITING_ADBD -> {
-                tvStatus.text = "Starting daemon…"
-                setStatusColor(0xFFFFB300.toInt())
-            }
-            AdbConnectionManager.State.KILLING_CONFLICT -> {
-                tvTitle.text = "Port Conflict"
-                tvStatus.text = "Clearing port 5555…"
-                setStatusColor(0xFFFF6F00.toInt())
-                // Show retry button in case force-stop failed and user closed the app manually
-                showButton(btnSecondary, "Retry", 0xFF37474F.toInt()) { AdbApp.mgr(this).retry() }
             }
             AdbConnectionManager.State.CONNECTING -> {
                 tvStatus.text = "Connecting…"
@@ -179,15 +160,12 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
     override fun onResume() {
         super.onResume()
         val mgr = AdbApp.mgr(this)
-        // Returned from Developer Options: retry if adbd just started
-        // Bug 4 fix: do NOT call retry() during KILLING_CONFLICT — the state machine handles it;
-        // calling retry() there spawned a second runMachine thread racing with the first.
-        if (mgr.state == AdbConnectionManager.State.ERROR && mgr.isAdbdRunning()) mgr.connect()
+        if (mgr.state == AdbConnectionManager.State.ERROR) mgr.connect()
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        AdbApp.mgr(this).setListener(null)
+        AdbApp.mgr(this).removeListener(this)
     }
 
     // ── Build UI programmatically (no layout inflation needed) ────────────────

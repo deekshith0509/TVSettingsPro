@@ -1,11 +1,7 @@
 package com.deekshith.tvsettingspro.ui
 
 import android.app.AlertDialog
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.os.Handler
-import android.widget.Toast
 import com.deekshith.tvsettingspro.util.AppScanner
 
 /**
@@ -53,7 +49,7 @@ class AutoStartActivity : BaseSettingsActivity() {
         items += SettingsItem.Header("How this works")
         items += SettingsItem.Row(
             "Turn auto-start off/on",
-            "uses reversible pm hide / unhide", "how")
+            "reversible disable over ADB", "how")
         items += SettingsItem.Row("Re-scan", "", "rescan")
 
         val bloat = apps.filter { it.isBloat }
@@ -84,43 +80,11 @@ class AutoStartActivity : BaseSettingsActivity() {
         }
     }
 
-    private fun showToggle(a: AppScanner.AutoStart) {
-        val off = "adb shell pm hide ${a.packageName}"
-        val on = "adb shell pm unhide ${a.packageName}"
-        val remove = "adb shell pm uninstall --user 0 ${a.packageName}"
-        AlertDialog.Builder(this)
-            .setTitle(a.label)
-            .setMessage("${a.packageName}\n\n" +
-                "Stop auto-start (reversible, no root):\n$off\n\n" +
-                "Re-enable:\n$on\n\n" +
-                "Or remove entirely (also reversible):\n$remove")
-            .setPositiveButton("Copy OFF cmd") { _, _ -> copy(off) }
-            .setNeutralButton("Copy ON cmd") { _, _ -> copy(on) }
-            .setNegativeButton("App info") { _, _ ->
-                startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    android.net.Uri.fromParts("package", a.packageName, null)))
-            }
-            .show()
-    }
+    private fun showToggle(a: AppScanner.AutoStart) = managePackage(a.packageName, a.label, a.isSystem) { rescan() }
 
     private fun showHow() {
-        AlertDialog.Builder(this)
-            .setTitle("Auto-start control")
-            .setMessage(
-                "Android blocks apps from toggling another app's startup without a " +
-                "system signature, and this device isn't rooted. The reliable, " +
-                "reversible switch that works over ADB is:\n\n" +
-                "  pm hide <pkg>    → stops it auto-starting & running\n" +
-                "  pm unhide <pkg>  → restores it\n\n" +
-                "Pick an app to get its exact command. A hidden app uses zero CPU/RAM " +
-                "and won't wake at boot, which is the biggest speed-up on this TV.")
-            .setPositiveButton("OK", null)
-            .show()
-    }
-
-    private fun copy(text: String) {
-        val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cb.setPrimaryClip(ClipData.newPlainText("adb", text))
-        Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+        AlertDialog.Builder(this).setTitle("Auto-start control")
+            .setMessage("Disable stops an app from starting at boot, over ADB. Re-enable it from Debloat or FireTV Unlock, Restore.")
+            .setPositiveButton("OK", null).show()
     }
 }

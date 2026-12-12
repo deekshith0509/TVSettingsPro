@@ -17,7 +17,7 @@ class BootReceiver : BroadcastReceiver() {
             Log.i("BootReceiver", "Auto-starting VPN ad blocker after boot")
             val svcIntent = Intent(context, AdBlockVpnService::class.java)
             svcIntent.action = AdBlockVpnService.ACTION_START
-            context.startService(svcIntent)
+            if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(svcIntent) else context.startService(svcIntent)
         }
     }
 }

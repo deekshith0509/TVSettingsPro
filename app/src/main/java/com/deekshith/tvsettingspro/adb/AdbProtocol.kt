@@ -30,6 +30,8 @@ object AdbProtocol {
     const val CMD_CLSE = 0x45534c43  // "CLSE" LE
     const val CMD_WRTE = 0x45545257  // "WRTE" LE  — was 0x57525445 (byte-reversed, fatal)
 
+    const val CMD_STLS = 0x534c5453
+
     const val AUTH_TOKEN      = 1
     const val AUTH_SIGNATURE  = 2
     const val AUTH_RSAPUBKEY  = 3

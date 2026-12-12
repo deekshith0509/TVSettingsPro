@@ -43,6 +43,7 @@ class SettingsAdapter(
     override fun isEnabled(pos: Int) = items[pos] is SettingsItem.Row
 
     fun update(newItems: List<SettingsItem>) {
+        if (items == newItems) return
         items.clear()
         items.addAll(newItems)
         notifyDataSetChanged()

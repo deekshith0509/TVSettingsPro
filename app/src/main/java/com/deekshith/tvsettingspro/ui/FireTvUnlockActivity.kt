@@ -105,7 +105,7 @@ class FireTvUnlockActivity : BaseSettingsActivity() {
         // ── 11. Demos & stubs ─────────────────────────────────────────────────
         items += SettingsItem.Header("Demos, Stubs & Dead Content  (${CapabilityRegistry.FIRETV_DEMOS_AND_STUBS.size} pkgs)")
         items += SettingsItem.Row("Disable all demos/stubs", "one-tap", "cat_demos")
-        for (e in CapabilityRegistry.FIRETV_DEMOS_AND_STUBS.filter { it.safe }) items += e.toRow()
+        for (e in CapabilityRegistry.FIRETV_DEMOS_AND_STUBS) items += e.toRow()
 
         // ── 12. MASTER batch ──────────────────────────────────────────────────
         items += SettingsItem.Header("Master Batch Operations")
@@ -272,9 +272,9 @@ class FireTvUnlockActivity : BaseSettingsActivity() {
         Thread({
             var ok = 0; var err = 0
             for (e in entries) {
-                val r = try { shell.disablePackage(e.pkg); ok++ } catch (_: Exception) { err++ }
+                if (shell.disablePackage(e.pkg).contains("new state: disabled")) ok++ else err++
             }
-            handler.post { Toast.makeText(this, "${entries.size} attempted — $ok OK, $err errors", Toast.LENGTH_SHORT).show(); buildList() }
+            handler.post { Toast.makeText(this, "$ok disabled, $err absent or refused", Toast.LENGTH_SHORT).show(); buildList() }
         }, "batch").also { it.isDaemon = true; it.start() }
     }
 
@@ -293,7 +293,9 @@ class FireTvUnlockActivity : BaseSettingsActivity() {
             .setTitle("Restore all disabled packages?")
             .setPositiveButton("Restore") { _, _ ->
                 Thread({
-                    CapabilityRegistry.restorePackages(shell, CapabilityRegistry.FIRETV_ALL_SAFE.map { it.pkg })
+                    val off = shell.listPackages("-d").lines().map { it.removePrefix("package:").trim() }.toSet()
+                    val known = with(CapabilityRegistry) { FIRETV_ADS_AND_PROMO + FIRETV_ACR_AND_TRACKING + FIRETV_TELEMETRY + FIRETV_ALEXA_BACKGROUND + FIRETV_CLOUD_SYNC + FIRETV_OTA_NAG + FIRETV_DEMOS_AND_STUBS }
+                    CapabilityRegistry.restorePackages(shell, known.map { it.pkg }.filter { it in off })
                     handler.post { Toast.makeText(this, "Packages restored", Toast.LENGTH_SHORT).show(); buildList() }
                 }, "restore").also { it.isDaemon = true; it.start() }
             }

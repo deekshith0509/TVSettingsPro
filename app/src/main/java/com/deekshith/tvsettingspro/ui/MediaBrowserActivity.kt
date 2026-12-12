@@ -22,6 +22,8 @@ class MediaBrowserActivity : BaseSettingsActivity() {
 
     override fun onBuildContent() {
         currentDir = null
+        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE), 1)
         buildRoots()
         setupRowClick()
     }
@@ -29,6 +31,10 @@ class MediaBrowserActivity : BaseSettingsActivity() {
     override fun onResume() {
         super.onResume()
         if (currentDir == null) buildRoots() else browse(currentDir!!)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        buildRoots()
     }
 
     private fun buildRoots() {
@@ -128,7 +134,7 @@ class MediaBrowserActivity : BaseSettingsActivity() {
     private fun openWithSystem(file: File, mime: String) {
         try {
             val intent = Intent(Intent.ACTION_VIEW)
-            intent.setDataAndType(android.net.Uri.fromFile(file), mime)
+            intent.setDataAndType(if (android.os.Build.VERSION.SDK_INT >= 24) androidx.core.content.FileProvider.getUriForFile(this, "$packageName.provider", file) else android.net.Uri.fromFile(file), mime)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(intent)
         } catch (e: Exception) {

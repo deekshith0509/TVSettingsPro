@@ -102,9 +102,12 @@ class WifiActivity : BaseSettingsActivity() {
     override fun onRowSelected(item: SettingsItem.Row, position: Int) {
         when (item.tag) {
             "toggle" -> {
-                @Suppress("DEPRECATION")
-                wm.isWifiEnabled = !wm.isWifiEnabled
-                handler.postDelayed({ refreshList() }, 800)
+                if (android.os.Build.VERSION.SDK_INT >= 29) adb("svc wifi ${if (wm.isWifiEnabled) "disable" else "enable"}") { handler.postDelayed({ refreshList() }, 1500) }
+                else {
+                    @Suppress("DEPRECATION")
+                    wm.isWifiEnabled = !wm.isWifiEnabled
+                    handler.postDelayed({ refreshList() }, 800)
+                }
             }
             "scan" -> {
                 wm.startScan()
@@ -112,8 +115,9 @@ class WifiActivity : BaseSettingsActivity() {
             }
             "forget" -> {
                 val net = wm.connectionInfo?.networkId ?: -1
-                if (net >= 0) { wm.removeNetwork(net); wm.saveConfiguration() }
-                Toast.makeText(this, "Network removed", Toast.LENGTH_SHORT).show()
+                val ok = net >= 0 && wm.removeNetwork(net).also { wm.saveConfiguration() }
+                if (!ok) startActivity(android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+                else toast("Network removed")
                 handler.postDelayed({ refreshList() }, 500)
             }
             is android.net.wifi.ScanResult -> {
@@ -157,7 +161,7 @@ class WifiActivity : BaseSettingsActivity() {
      */
     private fun connect(r: android.net.wifi.ScanResult, password: String?) {
         if (android.os.Build.VERSION.SDK_INT >= 29) {
-            Toast.makeText(this, "Android 10+ requires system Wi-Fi UI to connect", Toast.LENGTH_LONG).show()
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
             return
         }
         try {

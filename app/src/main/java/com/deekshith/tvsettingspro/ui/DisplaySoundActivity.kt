@@ -67,7 +67,7 @@ class DisplaySoundActivity : BaseSettingsActivity() {
             "timeout"    -> pickTimeout()
             "rotate"     -> {
                 val cur = try { Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION) } catch (_: Exception) { 0 }
-                Settings.System.putInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (cur == 1) 0 else 1)
+                if (!com.deekshith.tvsettingspro.util.SettingsEngine.put(this, com.deekshith.tvsettingspro.util.SettingsEngine.Table.SYSTEM, Settings.System.ACCELEROMETER_ROTATION, if (cur == 1) "0" else "1")) toast("Connect ADB once to grant WRITE_SETTINGS")
                 refreshList()
             }
             "vol_media"  -> adjustVolume(AudioManager.STREAM_MUSIC)
@@ -90,7 +90,6 @@ class DisplaySoundActivity : BaseSettingsActivity() {
             .setItems(vals) { _, i ->
                 try {
                     Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, levels[i])
-                    android.os.Process.sendSignal(android.os.Process.myPid(), 0)
                 } catch (e: Exception) {
                     Toast.makeText(this, "Need WRITE_SETTINGS permission: ${e.message}", Toast.LENGTH_LONG).show()
                 }

@@ -2,9 +2,6 @@ package com.deekshith.tvsettingspro.ui
 
 import android.app.ActivityManager
 import android.app.AlertDialog
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.widget.Toast
@@ -112,6 +109,7 @@ class OptimizeActivity : BaseSettingsActivity() {
                 }
             }
         } catch (_: Exception) {}
+        com.deekshith.tvsettingspro.adb.AdbApp.mgr(this).shell?.let { sh -> Thread { sh.exec("am kill-all") }.start() }
         steps.append("$killed apps freed; ")
 
         // 3. Clear our cache
@@ -123,8 +121,7 @@ class OptimizeActivity : BaseSettingsActivity() {
             lastReport = "${if (freed >= 0) "+$freed" else "$freed"}MB RAM • $steps"
             AlertDialog.Builder(this)
                 .setTitle("Optimized ✓")
-                .setMessage("$steps\n\nRAM delta: ${if (freed >= 0) "+$freed" else "$freed"} MB\n\nTip: for the biggest gain, remove " +
-                    "boot-time bloat (Facebook / Prime) listed below - it stops them running from startup.")
+                .setMessage("$steps\n\nRAM delta: ${if (freed >= 0) "+$freed" else "$freed"} MB\n\nTip: disable boot-time bloat listed below.")
                 .setPositiveButton("OK", null)
                 .show()
             buildList()
@@ -147,24 +144,7 @@ class OptimizeActivity : BaseSettingsActivity() {
             }.show()
     }
 
-    private fun showRemove(tag: AutoTag) {
-        val cmd = "adb shell pm uninstall --user 0 ${tag.pkg}"
-        AlertDialog.Builder(this)
-            .setTitle(tag.label)
-            .setMessage("${tag.pkg}\n\nThis auto-starts at boot and runs in the background. " +
-                "Remove it for the current user (no root, reversible):\n\n$cmd\n\n" +
-                "Restore later with pm install -r of its /system APK, or a factory reset.")
-            .setPositiveButton("Copy command") { _, _ ->
-                val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cb.setPrimaryClip(ClipData.newPlainText("adb", cmd))
-                Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
-            }
-            .setNeutralButton("Auto-start manager") { _, _ ->
-                startActivity(android.content.Intent(this, AutoStartActivity::class.java))
-            }
-            .setNegativeButton("Close", null)
-            .show()
-    }
+    private fun showRemove(tag: AutoTag) = managePackage(tag.pkg, tag.label, false) { buildList() }
 
     private fun memAvailMb(): Long {
         val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager

@@ -187,12 +187,14 @@ class AdBlockVpnService : VpnService() {
     }
 
     private var vpnInterface: ParcelFileDescriptor? = null
-    private var running = false
+    @Volatile private var running = false
     private var dnsThread: Thread? = null
-    private val dnsQueryExecutor = java.util.concurrent.Executors.newCachedThreadPool()
+    private var dnsQueryExecutor = java.util.concurrent.Executors.newFixedThreadPool(8)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        goForeground()
         if (intent?.action == ACTION_STOP) {
+            getSharedPreferences("tvsettings", MODE_PRIVATE).edit().putBoolean(PREF_ENABLED, false).apply()
             stopVpn()
             return START_NOT_STICKY
         }
@@ -201,6 +203,15 @@ class AdBlockVpnService : VpnService() {
         loadCustom(this)
         startVpn()
         return START_STICKY
+    }
+
+    private fun goForeground() {
+        val b = if (android.os.Build.VERSION.SDK_INT >= 26) {
+            getSystemService(android.app.NotificationManager::class.java).createNotificationChannel(
+                android.app.NotificationChannel(TAG, "Privacy Guard", android.app.NotificationManager.IMPORTANCE_LOW))
+            android.app.Notification.Builder(this, TAG)
+        } else @Suppress("DEPRECATION") android.app.Notification.Builder(this)
+        startForeground(1, b.setContentTitle("Privacy Guard active").setSmallIcon(android.R.drawable.ic_lock_lock).build())
     }
 
     private fun startVpn() {
@@ -224,14 +235,16 @@ class AdBlockVpnService : VpnService() {
             builder.addDisallowedApplication(packageName)
             // Set MTU
             builder.setMtu(1500)
-            builder.setBlocking(false)
+            builder.setBlocking(true)
 
             vpnInterface = builder.establish()
             if (vpnInterface == null) {
                 Log.e(TAG, "VPN establish() returned null - permission denied?")
+                stopSelf()
                 return
             }
 
+            if (dnsQueryExecutor.isShutdown) dnsQueryExecutor = java.util.concurrent.Executors.newFixedThreadPool(8)
             running = true
             isRunning.set(true)
             Log.i(TAG, "VPN started, DNS interceptor on 10.0.0.2:53")
@@ -262,7 +275,7 @@ class AdBlockVpnService : VpnService() {
         val outStream = FileOutputStream(fd)
         val pkt = ByteArray(32767)
 
-        while (running) {
+        while (running && vpnInterface?.fileDescriptor === fd) {
             try {
                 val len = inStream.read(pkt)
                 if (len <= 0) { Thread.sleep(10); continue }
@@ -472,10 +485,9 @@ class AdBlockVpnService : VpnService() {
         dnsThread?.interrupt()
         dnsThread = null
         dnsQueryExecutor.shutdownNow()
+        @Suppress("DEPRECATION") stopForeground(true)
         try { vpnInterface?.close() } catch (e: Exception) { }
         vpnInterface = null
-        getSharedPreferences("tvsettings", MODE_PRIVATE).edit()
-            .putBoolean(PREF_ENABLED, false).apply()
         stopSelf()
         Log.i(TAG, "VPN stopped")
     }

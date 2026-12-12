@@ -123,14 +123,14 @@ object CapabilityRegistry {
         BloatEntry("com.amazon.tmm.tutorial",                     "Tutorial app"),
         BloatEntry("com.amazon.tv.releasenotes",                  "Release notes"),
         BloatEntry("com.amazon.tv.democontent.provider",          "Demo content"),
-        BloatEntry("com.amazon.tv.consents",                      "Consent overlays"),
+        BloatEntry("com.amazon.tv.consents",                      "Consent overlays", safe = false),
         BloatEntry("com.amazon.tv.legal.notices",                 "Legal notices"),
         BloatEntry("com.amazon.ftv.screensaver",                  "Fire TV screensaver"),
         BloatEntry("com.amazon.recess",                           "Recess app"),
         BloatEntry("com.amazon.tahoe",                            "Tahoe service"),
         BloatEntry("com.amazon.stillwatching.activity",           "\"Still watching?\" prompt"),
-        BloatEntry("com.amazon.tv.livetv",                        "Live TV stub"),
-        BloatEntry("com.amazon.tv.ooberesource",                  "OOBE resources"),
+        BloatEntry("com.amazon.tv.livetv",                        "Live TV stub", safe = false),
+        BloatEntry("com.amazon.tv.ooberesource",                  "OOBE resources", safe = false),
         BloatEntry("com.amazon.dummy.alarmclock",                 "Dummy alarm clock"),
         BloatEntry("com.amazon.dummy.calendar",                   "Dummy calendar"),
         BloatEntry("com.amazon.dummy.contacts",                   "Dummy contacts"),
@@ -140,7 +140,7 @@ object CapabilityRegistry {
         BloatEntry("com.audible.application.kneel",               "Audible preload"),
         BloatEntry("tv.twitch.android.viewer",                    "Twitch preload"),
         BloatEntry("com.amazon.imp",                              "Amazon shopping push",   safe = false), // confirms black screen if disabled with other packages
-        BloatEntry("com.amazon.venezia",                          "Amazon Appstore"),
+        BloatEntry("com.amazon.venezia",                          "Amazon Appstore", safe = false),
         BloatEntry("com.amazon.mShop.android.shopping",           "Amazon Mobile Shopping")
     )
 
@@ -292,6 +292,10 @@ object CapabilityRegistry {
             readLogs       = hasGrant("android.permission.READ_LOGS"),
             deviceProfile  = profile
         )
+    }
+
+    fun provision(shell:AdbShell,pkg:String){
+        shell.exec((GRANT_LIST.map{"pm grant $pkg $it"}+listOf("READ_EXTERNAL_STORAGE","ACCESS_FINE_LOCATION").map{"pm grant $pkg android.permission.$it"}+listOf("WRITE_SETTINGS","ACTIVATE_VPN").map{"appops set $pkg $it allow"}).joinToString(";","{ ",";} >/dev/null 2>&1"),30_000)
     }
 
     fun disablePackages(shell: AdbShell, pkgs: List<String>): Map<String, String> =

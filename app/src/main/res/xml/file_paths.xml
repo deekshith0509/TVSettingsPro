@@ -4,4 +4,5 @@
     <external-files-path name="apk_downloads" path="." />
     <!-- Cache dir: cacheDir — fallback for APK staging -->
     <cache-path name="apk_cache" path="." />
+    <root-path name="storage" path="/storage/" />
 </paths>

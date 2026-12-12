@@ -28,7 +28,7 @@ class AdbConsoleActivity : Activity() {
     private val handler = Handler()
     private val sb = StringBuilder()
     private var focusedCmd = 0
-    private var shell: AdbShell? = null
+    private val shell: AdbShell? get() = AdbApp.mgr(this).shell
 
     private val quickCmds: List<Pair<String, String>> = listOf(
         "id"              to "id",
@@ -61,8 +61,6 @@ class AdbConsoleActivity : Activity() {
         tvOutput = findViewById(R.id.tv_output)
         scroll   = findViewById(R.id.scroll_output)
         quickBar = findViewById(R.id.ll_quick_cmds)
-
-        shell = AdbApp.mgr(this).shell
 
         val dp4 = dp(4); val dp8 = dp(8)
         quickCmds.forEachIndexed { i, (label, _) ->
@@ -97,14 +95,18 @@ class AdbConsoleActivity : Activity() {
         }
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        if (event.action == KeyEvent.ACTION_DOWN) handleKey(event.keyCode, event) || super.dispatchKeyEvent(event)
+        else event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER || super.dispatchKeyEvent(event)
+
+    private fun handleKey(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_BACK  -> { finish(); true }
         KeyEvent.KEYCODE_DPAD_LEFT  -> { if (focusedCmd > 0) highlight(focusedCmd - 1); true }
         KeyEvent.KEYCODE_DPAD_RIGHT -> { if (focusedCmd < quickCmds.size - 1) highlight(focusedCmd + 1); true }
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { runQuickCmd(focusedCmd); true }
         KeyEvent.KEYCODE_DPAD_UP   -> { scroll.smoothScrollBy(0, -200); true }
         KeyEvent.KEYCODE_DPAD_DOWN -> { scroll.smoothScrollBy(0, 200);  true }
-        else -> super.onKeyDown(keyCode, event)
+        else -> false
     }
 
     private fun runQuickCmd(idx: Int) {
@@ -145,7 +147,7 @@ class AdbConsoleActivity : Activity() {
     }
 
     private fun runLocal(cmd: String): String = try {
-        val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
+        val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", "$cmd 2>&1"))
         val o = p.inputStream.bufferedReader().readText().trim()
         val e = p.errorStream.bufferedReader().readText().trim()
         if (o.isNotBlank()) o else if (e.isNotBlank()) "[stderr] $e" else "(no output)"
@@ -158,6 +160,7 @@ class AdbConsoleActivity : Activity() {
 
     private fun append(text: String) {
         sb.append(text)
+        if (sb.length > 60_000) sb.delete(0, sb.length - 40_000)
         tvOutput.text = sb
         scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
     }

@@ -118,7 +118,7 @@ class AdBlockerActivity : BaseSettingsActivity() {
     private fun promptAddDomain() {
         val input = android.widget.EditText(this).apply {
             hint = "e.g. ads.example.com"
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         android.app.AlertDialog.Builder(this)
             .setTitle("Block a domain")
@@ -128,11 +128,6 @@ class AdBlockerActivity : BaseSettingsActivity() {
                 if (d.isNotEmpty()) {
                     AdBlockVpnService.addCustom(this, d)
                     Toast.makeText(this, "Blocking $d", Toast.LENGTH_SHORT).show()
-                    // restart VPN so the new rule takes effect immediately
-                    if (AdBlockVpnService.isRunning.get()) {
-                        startService(Intent(this, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_STOP))
-                        handler.postDelayed({ doStartVpn() }, 700)
-                    }
                     buildList()
                 }
             }
@@ -146,10 +141,6 @@ class AdBlockerActivity : BaseSettingsActivity() {
             .setMessage("Stop blocking $domain?")
             .setPositiveButton("Remove") { _, _ ->
                 AdBlockVpnService.removeCustom(this, domain)
-                if (AdBlockVpnService.isRunning.get()) {
-                    startService(Intent(this, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_STOP))
-                    handler.postDelayed({ doStartVpn() }, 700)
-                }
                 buildList()
             }
             .setNegativeButton("Cancel", null)
@@ -183,20 +174,17 @@ class AdBlockerActivity : BaseSettingsActivity() {
     private fun doStartVpn() {
         startService(Intent(this, AdBlockVpnService::class.java)
             .setAction(AdBlockVpnService.ACTION_START))
-        handler.postDelayed({ buildList() }, 1000)
+        handler.postDelayed({
+            if (!AdBlockVpnService.isRunning.get()) Toast.makeText(this, "VPN refused. Connect ADB once to grant VPN access.", Toast.LENGTH_LONG).show()
+            buildList()
+        }, 1500)
     }
 
     private fun setDns(dns: String) {
         getSharedPreferences("tvsettings", MODE_PRIVATE).edit()
             .putString(AdBlockVpnService.PREF_DNS, dns).apply()
         AdBlockVpnService.upstreamDns = dns
-        if (AdBlockVpnService.isRunning.get()) {
-            startService(Intent(this, AdBlockVpnService::class.java)
-                .setAction(AdBlockVpnService.ACTION_STOP))
-            handler.postDelayed({ doStartVpn() }, 700)
-        } else {
-            buildList()
-        }
+        buildList()
         Toast.makeText(this, "DNS: $dns", Toast.LENGTH_SHORT).show()
     }
 }

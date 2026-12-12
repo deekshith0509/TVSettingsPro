@@ -120,12 +120,7 @@ class DeveloperToolsActivity : BaseSettingsActivity() {
         }.also { it.isDaemon = true }.start()
     }
 
-    private fun getAdbStatus(): String {
-        return try {
-            val p = Runtime.getRuntime().exec("getprop init.svc.adbd")
-            BufferedReader(InputStreamReader(p.inputStream)).readLine()?.trim() ?: "unknown"
-        } catch (_: Exception) { "unknown" }
-    }
+    private fun getAdbStatus() = com.deekshith.tvsettingspro.adb.AdbApp.mgr(this).state.name
 
     private fun getAndroidId(): String {
         return android.provider.Settings.Secure.getString(contentResolver,

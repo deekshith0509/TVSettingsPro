@@ -28,12 +28,7 @@ object AdbCrypto {
                 val priv = kf.generatePrivate(PKCS8EncodedKeySpec(privFile.readBytes()))
                 val pub  = kf.generatePublic(X509EncodedKeySpec(pubFile.readBytes())) as RSAPublicKey
                 // Quick consistency check: sign a known token and verify — catches mismatched pairs
-                val testToken = ByteArray(20) { it.toByte() }
-                val sig = signToken(testToken, priv)
-                val verifier = java.security.Signature.getInstance("SHA1withRSA")
-                verifier.initVerify(pub)
-                verifier.update(testToken)
-                if (verifier.verify(sig)) return KeyPair(priv, pub)
+                if((priv as java.security.interfaces.RSAKey).modulus==pub.modulus)return KeyPair(priv,pub)
             }
             // Inconsistent pair — delete and regenerate
             privFile.delete(); pubFile.delete()
@@ -50,12 +45,9 @@ object AdbCrypto {
         return KeyPair(kp.private, kp.public as RSAPublicKey)
     }
 
-    fun signToken(token: ByteArray, privateKey: PrivateKey): ByteArray {
-        val sig = java.security.Signature.getInstance("SHA1withRSA")
-        sig.initSign(privateKey)
-        sig.update(token)
-        return sig.sign()
-    }
+    private val SHA1_PREFIX=byteArrayOf(0x30,0x21,0x30,0x09,0x06,0x05,0x2b,0x0e,0x03,0x02,0x1a,0x05,0x00,0x04,0x14)
+
+    fun signToken(token:ByteArray,privateKey:PrivateKey):ByteArray=java.security.Signature.getInstance("NONEwithRSA").run{initSign(privateKey);update(SHA1_PREFIX+token);sign()}
 
     /**
      * Encode the public key in ADB's custom Montgomery-params binary format.

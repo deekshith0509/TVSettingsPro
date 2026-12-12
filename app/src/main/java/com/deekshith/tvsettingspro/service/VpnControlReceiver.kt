@@ -23,6 +23,6 @@ class VpnControlReceiver : BroadcastReceiver() {
         Log.i("VpnControl", "Received: $action")
         val svcIntent = Intent(context, AdBlockVpnService::class.java)
         svcIntent.action = action
-        context.startService(svcIntent)
+        if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(svcIntent) else context.startService(svcIntent)
     }
 }

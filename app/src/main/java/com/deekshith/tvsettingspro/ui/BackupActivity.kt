@@ -42,7 +42,7 @@ class BackupActivity : BaseSettingsActivity() {
     private fun targetDir(): File {
         // Default to private internal storage — settings data is sensitive.
         // USB export is offered as an explicit opt-in, not the default.
-        val dir = File(filesDir, "backups")
+        val dir = File(getExternalFilesDir(null) ?: filesDir, "backups")
         if (!dir.exists()) dir.mkdirs()
         return dir
     }
@@ -152,6 +152,7 @@ class BackupActivity : BaseSettingsActivity() {
                     while (it2.hasNext()) {
                         val k = it2.next()
                         val v = obj.optString(k)
+                        if (k in setOf("adb_enabled", "android_id", "device_provisioned", "user_setup_complete", "bluetooth_address", "default_input_method", "enabled_input_methods")) { skipped++; continue }
                         if (SettingsEngine.put(this, t, k, v)) applied++ else skipped++
                     }
                 }

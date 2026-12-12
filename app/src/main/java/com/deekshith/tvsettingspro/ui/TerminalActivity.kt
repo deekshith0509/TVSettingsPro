@@ -32,7 +32,8 @@ class TerminalActivity : Activity() {
         "logcat"   to "logcat -t 30 *:W",
         "vpn"      to "logcat -d -t 50 AdBlockVpn:I *:S",
         "uptime"   to "uptime",
-        "meminfo"  to "cat /proc/meminfo | head -10"
+        "meminfo"  to "cat /proc/meminfo | head -10",
+        "clear"    to ""
     )
 
     // Index of currently focused quick-cmd button
@@ -79,7 +80,11 @@ class TerminalActivity : Activity() {
     }
 
     // All remote D-pad input handled here
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        if (event.action == KeyEvent.ACTION_DOWN) handleKey(event.keyCode) || super.dispatchKeyEvent(event)
+        else event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER || super.dispatchKeyEvent(event)
+
+    private fun handleKey(keyCode: Int): Boolean {
         return when (keyCode) {
             KeyEvent.KEYCODE_BACK -> { finish(); true }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
@@ -91,7 +96,7 @@ class TerminalActivity : Activity() {
                 true
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                runCmd(quickCmds[focusedCmd].second)
+                if (quickCmds[focusedCmd].second.isEmpty()) clearOutput() else runCmd(quickCmds[focusedCmd].second)
                 true
             }
             KeyEvent.KEYCODE_DPAD_UP -> {
@@ -102,7 +107,7 @@ class TerminalActivity : Activity() {
                 scroll.smoothScrollBy(0, 200)
                 true
             }
-            else -> super.onKeyDown(keyCode, event)
+            else -> false
         }
     }
 
@@ -132,7 +137,7 @@ class TerminalActivity : Activity() {
         tvOutput.text = sb
         Thread {
             val result = try {
-                val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
+                val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", "$cmd 2>&1"))
                 val out = BufferedReader(InputStreamReader(p.inputStream)).readText()
                 val err = BufferedReader(InputStreamReader(p.errorStream)).readText()
                 (if (out.isNotBlank()) out.trim() else "") +

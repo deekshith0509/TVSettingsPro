@@ -59,7 +59,7 @@ class MainActivity : Activity(), AdbConnectionManager.Listener {
         listView.adapter = MenuAdapter()
 
         // Register as ADB state listener so the status bar stays live
-        AdbApp.mgr(this).setListener(this)
+        AdbApp.mgr(this).addListener(this)
 
         // Touch / click
         listView.setOnItemClickListener { _, _, pos, _ ->
@@ -93,9 +93,10 @@ class MainActivity : Activity(), AdbConnectionManager.Listener {
     override fun onResume() {
         super.onResume()
         val wm = getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
-        val ssid = wm.connectionInfo?.ssid?.trim('"') ?: "—"
+        val ssid = wm.connectionInfo?.ssid?.trim('"')?.takeUnless { it.startsWith("<") } ?: com.deekshith.tvsettingspro.util.NetworkUtils.wifiIp(this)
         val vpn  = if (AdBlockVpnService.isRunning.get()) "  |  AdBlock ON" else ""
         findViewById<TextView>(R.id.tv_subtitle).text = "WiFi: $ssid$vpn"
+        AdbApp.mgr(this).connect()
         updateAdbStatusBar()
         // Restore focus
         listView.requestFocus()
@@ -110,15 +111,10 @@ class MainActivity : Activity(), AdbConnectionManager.Listener {
         val (text, color) = when (mgr.state) {
             AdbConnectionManager.State.CONNECTED ->
                 "ADB ● CONNECTED  |  Full system control active" to 0xFF4CAF50.toInt()
-            AdbConnectionManager.State.CONNECTING,
+            AdbConnectionManager.State.CONNECTING ->
+                "ADB ◌ Connecting…" to 0xFFFFB300.toInt()
             AdbConnectionManager.State.AUTH_PENDING ->
-                "ADB ◌ Connecting…  (approve dialog if shown)" to 0xFFFFB300.toInt()
-            AdbConnectionManager.State.DETECTING,
-            AdbConnectionManager.State.ENABLING_ADB,
-            AdbConnectionManager.State.WAITING_ADBD ->
-                "ADB ◌ Setting up…" to 0xFFFFB300.toInt()
-            AdbConnectionManager.State.KILLING_CONFLICT ->
-                "ADB ⚠ Port conflict — clearing…" to 0xFFFF6F00.toInt()
+                "ADB ◌ Accept the debugging dialog, tick Always allow" to 0xFFFFB300.toInt()
             AdbConnectionManager.State.ERROR ->
                 "ADB ○ Not connected  — tap Harnessing Engine to set up" to 0xFF78909C.toInt()
             AdbConnectionManager.State.DISCONNECTED ->
@@ -130,7 +126,7 @@ class MainActivity : Activity(), AdbConnectionManager.Listener {
 
     override fun onDestroy() {
         super.onDestroy()
-        AdbApp.mgr(this).setListener(null)
+        AdbApp.mgr(this).removeListener(this)
     }
 
     private fun openTile(pos: Int) {
