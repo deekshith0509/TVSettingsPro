@@ -7,6 +7,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.widget.Toast
 import com.deekshith.tvsettingspro.service.AdBlockVpnService
+import com.deekshith.tvsettingspro.util.DomainRules
 
 class AdBlockerActivity : BaseSettingsActivity() {
 
@@ -124,12 +125,18 @@ class AdBlockerActivity : BaseSettingsActivity() {
             .setTitle("Block a domain")
             .setView(input)
             .setPositiveButton("Add") { _, _ ->
-                val d = input.text.toString().trim()
-                if (d.isNotEmpty()) {
-                    AdBlockVpnService.addCustom(this, d)
-                    Toast.makeText(this, "Blocking $d", Toast.LENGTH_SHORT).show()
-                    buildList()
+                val domain = DomainRules.normalize(input.text.toString())
+                if (domain == null) {
+                    Toast.makeText(
+                        this,
+                        "Enter a domain such as ads.example.com, not a URL",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@setPositiveButton
                 }
+                AdBlockVpnService.addCustom(this, domain)
+                Toast.makeText(this, "Blocking $domain", Toast.LENGTH_SHORT).show()
+                buildList()
             }
             .setNegativeButton("Cancel", null)
             .show()

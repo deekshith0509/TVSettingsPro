@@ -128,17 +128,17 @@ object AppScanner {
             val pkgLower = app.packageName.lowercase()
             val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
 
-            // 1. Proxyware name match -> HIGH / CONFIRMED
+            // 1. Proxyware name match -> HIGH / HEURISTIC
             PROXYWARE_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
-                reasons += "Proxyware keyword: '$it'"
+                reasons += "Package name contains proxy-related keyword: '$it'"
                 severity = Severity.HIGH
-                confidence = Confidence.CONFIRMED
+                confidence = Confidence.HEURISTIC
             }
-            // 2. Miner -> HIGH / CONFIRMED
+            // 2. Miner -> HIGH / HEURISTIC
             MINER_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
-                reasons += "Crypto-miner keyword: '$it'"
+                reasons += "Package name contains mining-related keyword: '$it'"
                 severity = Severity.HIGH
-                confidence = Confidence.CONFIRMED
+                confidence = Confidence.HEURISTIC
             }
             // 3. VPN / tunnel -> MEDIUM / HEURISTIC (could be legit)
             VPN_KEYWORDS.firstOrNull { pkgLower.contains(it) }?.let {
@@ -154,7 +154,7 @@ object AppScanner {
             // 5. Permission heuristic for non-system apps
             if (!isSystem) {
                 val perms = requestedPermissions(pm, app.packageName)
-                val hasVpn = perms.contains("android.permission.BIND_VPN_SERVICE")
+                val hasVpn = declaresVpnService(pm, app.packageName)
                 val hasBoot = perms.contains("android.permission.RECEIVE_BOOT_COMPLETED")
                 val hasNet = perms.contains("android.permission.INTERNET")
                 val hasForeground = perms.any { it.contains("FOREGROUND_SERVICE") } ||
@@ -189,5 +189,18 @@ object AppScanner {
             pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS)
                 .requestedPermissions?.toSet() ?: emptySet()
         } catch (_: Exception) { emptySet() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun declaresVpnService(pm: PackageManager, pkg: String): Boolean {
+        return try {
+            pm.getPackageInfo(pkg, PackageManager.GET_SERVICES)
+                .services
+                ?.any {
+                    it.permission == android.Manifest.permission.BIND_VPN_SERVICE
+                } == true
+        } catch (_: Exception) {
+            false
+        }
     }
 }

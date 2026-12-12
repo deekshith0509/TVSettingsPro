@@ -31,18 +31,28 @@ class AdbConnectionManager(ctx:Context){
     fun addListener(l:Listener){listeners+=l}
     fun removeListener(l:Listener){listeners-=l}
 
-    fun connect(approvalTimeoutMs:Long=60_000){
-        val gen=synchronized(lock){
-            if(state==State.CONNECTING||state==State.AUTH_PENDING||(state==State.CONNECTED&&conn?.isConnected==true)){
-                Log.d(TAG,"connect() skipped: state=$state connected=${conn?.isConnected==true}")
+    fun connect(approvalTimeoutMs: Long = 60_000) {
+        require(approvalTimeoutMs in 1_000L..300_000L) {
+            "approvalTimeoutMs must be between 1 and 300 seconds"
+        }
+        val gen = synchronized(lock) {
+            if (state == State.CONNECTING || state == State.AUTH_PENDING ||
+                (state == State.CONNECTED && conn?.isConnected == true)) {
+                Log.d(TAG, "connect() skipped: state=$state")
                 return
             }
-            conn?.close();conn=null;shell=null
-            Log.d(TAG,"connect() gen=$gen state=CONNECTING")
-            publish(State.CONNECTING,"Connecting to adbd at 127.0.0.1:5555…")
-            ++generation
+            val nextGeneration = ++generation
+            conn?.close()
+            conn = null
+            shell = null
+            Log.d(TAG, "connect() gen=$nextGeneration state=CONNECTING")
+            publish(State.CONNECTING, "Connecting to adbd at 127.0.0.1:5555…")
+            nextGeneration
         }
-        Thread({run(gen,approvalTimeoutMs)},"adb-connect").apply{isDaemon=true}.start()
+        Thread({ run(gen, approvalTimeoutMs) }, "adb-connect-$gen").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     fun disconnect(){

@@ -38,6 +38,7 @@ class MediaBrowserActivity : BaseSettingsActivity() {
     }
 
     private fun buildRoots() {
+        currentDir = null
         val items = mutableListOf<SettingsItem>()
         val roots = MediaScanner.roots()
 
@@ -72,7 +73,28 @@ class MediaBrowserActivity : BaseSettingsActivity() {
         // Up / back navigation
         items += SettingsItem.Row("⬆ Up", "", "up")
 
-        val entries = MediaScanner.list(dir)
+        val entries = when (val state = MediaScanner.scan(dir)) {
+            is MediaScanner.ScanState.OK -> state.entries
+            MediaScanner.ScanState.Empty -> emptyList()
+            MediaScanner.ScanState.Denied -> {
+                items += SettingsItem.Row(
+                    "Storage permission denied",
+                    "Grant access and try again"
+                )
+                adapter.update(items)
+                setToolbarInfo("Access denied")
+                return
+            }
+            MediaScanner.ScanState.Unreadable -> {
+                items += SettingsItem.Row(
+                    "Storage unavailable",
+                    "The drive may have been removed"
+                )
+                adapter.update(items)
+                setToolbarInfo("Unavailable")
+                return
+            }
+        }
         if (entries.isEmpty()) {
             items += SettingsItem.Row("(no media here)", "", null)
         } else {

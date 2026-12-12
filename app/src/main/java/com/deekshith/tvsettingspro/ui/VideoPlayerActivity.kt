@@ -32,6 +32,7 @@ class VideoPlayerActivity : Activity() {
     private val handler = Handler()
     private var path: String = ""
     private var durationMs = 0
+    private var playbackCompleted = false
     private var hideOverlay = Runnable { overlay.visibility = View.GONE }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +81,7 @@ class VideoPlayerActivity : Activity() {
             video.start()
         }
         video.setOnCompletionListener {
+            playbackCompleted = true
             clearResume()
             finish()
         }
@@ -95,7 +97,9 @@ class VideoPlayerActivity : Activity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> { togglePlay(); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (event.repeatCount == 0) togglePlay(); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!video.isPlaying) { video.start(); flash("▶ Playing") }; return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (video.isPlaying) { video.pause(); flash("⏸ Paused") }; return true }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { seek(-10000); return true }
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seek(10000); return true }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { showStatus(); return true }
@@ -133,10 +137,19 @@ class VideoPlayerActivity : Activity() {
     }
 
     private fun saveResume() {
+        if (playbackCompleted || path.isBlank()) return
         try {
-            val pos = video.currentPosition
-            if (pos > 3000) getSharedPreferences(PREF, MODE_PRIVATE).edit().putInt(path, pos).apply()
-        } catch (_: Exception) {}
+            val position = video.currentPosition
+            val editor = getSharedPreferences(PREF, MODE_PRIVATE).edit()
+            if (position <= 3_000 || (durationMs > 0 && position >= durationMs - 5_000)) {
+                editor.remove(path)
+            } else {
+                editor.putInt(path, position)
+            }
+            editor.apply()
+        } catch (_: Exception) {
+            // Playback may already have been released.
+        }
     }
 
     private fun clearResume() {
@@ -150,7 +163,8 @@ class VideoPlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
-        try { video.stopPlayback() } catch (_: Exception) {}
+        handler.removeCallbacksAndMessages(null)
+        runCatching { video.stopPlayback() }
         super.onDestroy()
     }
 }

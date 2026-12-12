@@ -225,7 +225,9 @@ class YouTubeHubActivity : BaseSettingsActivity() {
      */
     private fun downloadSmartTube(variant: String): File? {
         val assetUrl = resolveLatestApkUrl(variant)
-            ?: "https://github.com/yuliskov/SmartTube/releases/download/31.94s/SmartTube_stable_31.94_$variant.apk"
+            ?: throw IllegalStateException(
+                "No compatible APK was found in the trusted release"
+            )
         val dir = getExternalFilesDir(null) ?: cacheDir
         val out = File(dir, "SmartTube_$variant.apk")
         downloadTo(assetUrl, out)
