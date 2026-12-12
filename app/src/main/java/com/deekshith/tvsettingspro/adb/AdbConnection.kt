@@ -17,6 +17,7 @@ class AdbConnection(private val host:String="127.0.0.1",private val port:Int=555
         val buf=ByteArrayOutputStream()
         val done=CountDownLatch(1)
         @Volatile var broken=false
+        @Volatile var truncated=false
     }
     private val socket=Socket()
     private lateinit var inp:DataInputStream
@@ -24,6 +25,7 @@ class AdbConnection(private val host:String="127.0.0.1",private val port:Int=555
     private val nextId=AtomicInteger(1)
     private val streams=ConcurrentHashMap<Int,Stream>()
     @Volatile private var alive=false
+    private val disconnected=java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile var onDisconnect:(()->Unit)?=null
     val isConnected get()=alive&&!socket.isClosed
 
@@ -86,12 +88,12 @@ class AdbConnection(private val host:String="127.0.0.1",private val port:Int=555
         return try{
             send(AdbProtocol.makeOpen(id,"shell:$cmd"))
             val finished=s.done.await(timeoutMs,TimeUnit.MILLISECONDS)
-            if(!finished&&s.remoteId!=0)send(AdbProtocol.makeClose(id,s.remoteId))
+            if(!finished&&s.remoteId!=0)runCatching{send(AdbProtocol.makeClose(id,s.remoteId))}
             val text=synchronized(s.buf){s.buf.toString("UTF-8")}.trimEnd()
-            when{s.broken->"Error: ADB connection lost\n$text".trimEnd();!finished->"Error: timed out\n$text".trimEnd();else->text}
+            when{s.broken->"Error: ADB connection lost\n$text".trimEnd();!finished->"Error: timed out\n$text".trimEnd();s.truncated->"Error: OUTPUT_LIMIT\n$text".trimEnd();else->text}
         }catch(e:Exception){
             Log.d(TAG,"exec($cmd) exception: ${e::class.simpleName} ${e.message}")
-            close();onDisconnect?.invoke();"Error: ${e.message}"
+            closeAndNotify("exec-exception");"Error: ${e.message}"
         }
         finally{streams.remove(id)}
     }
@@ -99,19 +101,31 @@ class AdbConnection(private val host:String="127.0.0.1",private val port:Int=555
     private fun startReadLoop(){
         alive=true
         Thread({
-            try{while(alive)dispatch(AdbProtocol.readMessage(inp))}catch(_:Exception){}
+            var reason="unknown"
+            try{while(alive)dispatch(AdbProtocol.readMessage(inp));reason="closed"}
+            catch(e:java.io.EOFException){reason="EOF"}
+            catch(e:java.net.SocketException){reason=if(alive)"socket-reset: ${e.message}" else "cancelled"}
+            catch(e:java.io.IOException){reason="io: ${e.message}"}
+            catch(e:Exception){reason="protocol: ${e::class.simpleName} ${e.message}"}
             val unexpected=alive
-            Log.d(TAG,"readLoop exited unexpected=$unexpected")
-            close()
-            if(unexpected)onDisconnect?.invoke()
+            Log.d(TAG,"readLoop exited reason=$reason unexpected=$unexpected")
+            if(unexpected) closeAndNotify("readLoop:$reason") else close()
         },"adb-read").apply{isDaemon=true}.start()
+    }
+
+    private fun closeAndNotify(reason:String){
+        if(disconnected.compareAndSet(false,true)){
+            Log.d(TAG,"closeAndNotify reason=$reason")
+            close()
+            onDisconnect?.invoke()
+        }
     }
 
     private fun dispatch(m:AdbProtocol.Message){
         val s=streams[m.arg1]
         when(m.command){
             AdbProtocol.CMD_OKAY->s?.remoteId=m.arg0
-            AdbProtocol.CMD_WRTE->if(s!=null){synchronized(s.buf){if(s.buf.size()<4_000_000)s.buf.write(m.data)};send(AdbProtocol.makeOkay(m.arg1,m.arg0))}else send(AdbProtocol.makeClose(m.arg1,m.arg0))
+            AdbProtocol.CMD_WRTE->if(s!=null){synchronized(s.buf){if(s.buf.size()<4_000_000)s.buf.write(m.data) else if(!s.truncated){s.truncated=true;Log.w(TAG,"stream ${m.arg1} output truncated at 4MB")}};send(AdbProtocol.makeOkay(m.arg1,m.arg0))}else send(AdbProtocol.makeClose(m.arg1,m.arg0))
             AdbProtocol.CMD_CLSE->if(s!=null){if(m.arg0!=0)send(AdbProtocol.makeClose(m.arg1,m.arg0));s.done.countDown()}
         }
     }

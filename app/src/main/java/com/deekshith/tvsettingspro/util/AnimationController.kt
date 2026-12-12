@@ -34,15 +34,20 @@ object AnimationController {
      * @return true if at least the settings write succeeded.
      */
     fun setAll(ctx: Context, scale: Float): Boolean {
-        var wrote = false
+        if (!scale.isFinite() || scale < 0f) {
+            android.util.Log.w("AnimCtl", "setAll: invalid scale $scale — rejected")
+            return false
+        }
+        var allGlobalWrote = true
         // 1. Persist to both tables so it survives reboot regardless of which the OEM reads.
         for (k in KEYS) {
-            if (SettingsEngine.put(ctx, SettingsEngine.Table.GLOBAL, k, scale.toString())) wrote = true
+            if (!SettingsEngine.put(ctx, SettingsEngine.Table.GLOBAL, k, scale.toString())) allGlobalWrote = false
             SettingsEngine.put(ctx, SettingsEngine.Table.SYSTEM, k, scale.toString())
         }
         // 2. Force runtime apply via WindowManager service (no reboot needed).
-        forceApply(scale)
-        return wrote
+        val applied = forceApply(scale)
+        if (!applied) android.util.Log.w("AnimCtl", "setAll: forceApply failed for scale=$scale")
+        return allGlobalWrote
     }
 
     /**

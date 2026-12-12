@@ -110,7 +110,7 @@ class MainActivity : Activity(), AdbConnectionManager.Listener {
         val mgr = AdbApp.mgr(this)
         val (text, color) = when (mgr.state) {
             AdbConnectionManager.State.CONNECTED ->
-                "ADB ● CONNECTED  |  Full system control active" to 0xFF4CAF50.toInt()
+                "ADB ● CONNECTED  |  ADB shell active; operations depend on device policy" to 0xFF4CAF50.toInt()
             AdbConnectionManager.State.CONNECTING ->
                 "ADB ◌ Connecting…" to 0xFFFFB300.toInt()
             AdbConnectionManager.State.AUTH_PENDING ->

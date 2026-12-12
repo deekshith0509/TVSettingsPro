@@ -193,7 +193,7 @@ class XiaomiTvUnlockActivity : BaseSettingsActivity() {
                 "1. Set ${launcher.name} as HOME handler\n" +
                 "2. Disable Google TV launcher\n" +
                 "3. Disable PatchWall\n\n" +
-                "Home button will immediately switch to ${launcher.name}. Fully reversible."
+                "Home button will immediately switch to ${launcher.name}. Reversible via ADB if original state was recorded."
             )
             .setPositiveButton("Replace") { _, _ ->
                 Thread({

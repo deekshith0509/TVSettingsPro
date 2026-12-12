@@ -48,7 +48,7 @@ class PerformanceActivity : BaseSettingsActivity() {
         items += SettingsItem.Row("RAM used", "$usedMb / $totalMb MB  (${pct}%)", null)
         items += SettingsItem.Row("RAM free", "$availMb MB", null)
         items += SettingsItem.Row("Low-memory state", if (mi.lowMemory) "YES ⚠" else "no", null)
-        items += SettingsItem.Row("Boost now (free RAM)", "tap", "boost")
+        items += SettingsItem.Row("Request background process cleanup", "gains may be temporary", "boost")
 
         // Storage - freeing junk on the small /data partition helps too
         items += SettingsItem.Header("Storage")
@@ -56,7 +56,7 @@ class PerformanceActivity : BaseSettingsActivity() {
         val freeMb = data.availableBlocksLong * data.blockSizeLong / 1048576L
         val totMb = data.blockCountLong * data.blockSizeLong / 1048576L
         items += SettingsItem.Row("Data free", "$freeMb / $totMb MB", null)
-        items += SettingsItem.Row("Clean app caches", "tap", "clean_cache")
+        items += SettingsItem.Row("Clear TV Settings' cache", "tap", "clean_cache")
 
         // Running user apps that we may free - listed dynamically
         items += SettingsItem.Header("Background apps")

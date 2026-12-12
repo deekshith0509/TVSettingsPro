@@ -189,7 +189,14 @@ class AdBlockVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     @Volatile private var running = false
     private var dnsThread: Thread? = null
-    private var dnsQueryExecutor = java.util.concurrent.Executors.newFixedThreadPool(8)
+    private var dnsQueryExecutor: java.util.concurrent.ExecutorService = newBoundedExecutor()
+
+    private fun newBoundedExecutor(): java.util.concurrent.ExecutorService =
+        java.util.concurrent.ThreadPoolExecutor(
+            4, 8, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            java.util.concurrent.LinkedBlockingQueue(256),
+            java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy()
+        )
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground()
@@ -244,7 +251,7 @@ class AdBlockVpnService : VpnService() {
                 return
             }
 
-            if (dnsQueryExecutor.isShutdown) dnsQueryExecutor = java.util.concurrent.Executors.newFixedThreadPool(8)
+            if (dnsQueryExecutor.isShutdown) dnsQueryExecutor = newBoundedExecutor()
             running = true
             isRunning.set(true)
             Log.i(TAG, "VPN started, DNS interceptor on 10.0.0.2:53")

@@ -294,8 +294,14 @@ object CapabilityRegistry {
         )
     }
 
-    fun provision(shell:AdbShell,pkg:String){
-        shell.exec((GRANT_LIST.map{"pm grant $pkg $it"}+listOf("READ_EXTERNAL_STORAGE","ACCESS_FINE_LOCATION").map{"pm grant $pkg android.permission.$it"}+listOf("WRITE_SETTINGS","ACTIVATE_VPN").map{"appops set $pkg $it allow"}).joinToString(";","{ ",";} >/dev/null 2>&1"),30_000)
+    fun provision(shell: AdbShell, pkg: String) {
+        val cmds = GRANT_LIST.map { "pm grant $pkg $it" } +
+            listOf("READ_EXTERNAL_STORAGE", "ACCESS_FINE_LOCATION").map { "pm grant $pkg android.permission.$it" } +
+            listOf("WRITE_SETTINGS", "ACTIVATE_VPN").map { "appops set $pkg $it allow" }
+        for (cmd in cmds) {
+            val result = runCatching { shell.exec(cmd, 10_000) }.getOrElse { "Error: ${it.message}" }
+            android.util.Log.d("CapReg", "provision: $cmd → ${result.take(80)}")
+        }
     }
 
     fun disablePackages(shell: AdbShell, pkgs: List<String>): Map<String, String> =

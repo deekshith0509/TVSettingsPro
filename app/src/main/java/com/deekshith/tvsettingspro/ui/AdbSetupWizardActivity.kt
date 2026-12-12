@@ -130,7 +130,7 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
                     if (caps.setAnimScale) append("  ✓ SET_ANIMATION_SCALE\n")
                     if (caps.dumpPermission) append("  ✓ DUMP\n")
                     if (caps.readLogs) append("  ✓ READ_LOGS\n")
-                    append("\nAll FireTV restrictions lifted. Full system control active.")
+                    append("\nADB shell connected. Available operations depend on device policy.")
                 }
             }
         }, "adb-setup").also { it.isDaemon = true; it.start() }

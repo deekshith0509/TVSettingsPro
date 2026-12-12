@@ -51,7 +51,7 @@ class AdBlockerActivity : BaseSettingsActivity() {
         )
         items += SettingsItem.Row(
             "What it does",
-            "Blocks ad/tracker/proxyware domains network-wide. YouTube ads: use SmartTube.",
+            "Filters supported DNS requests on this device. Apps using their own encrypted DNS may bypass filtering. YouTube ads: use SmartTube.",
             null
         )
         items += SettingsItem.Row("DNS Server", dns, null)

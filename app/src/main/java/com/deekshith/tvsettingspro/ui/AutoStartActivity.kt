@@ -48,7 +48,7 @@ class AutoStartActivity : BaseSettingsActivity() {
 
         items += SettingsItem.Header("How this works")
         items += SettingsItem.Row(
-            "Turn auto-start off/on",
+            "Disable/enable the application",
             "reversible disable over ADB", "how")
         items += SettingsItem.Row("Re-scan", "", "rescan")
 

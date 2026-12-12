@@ -21,6 +21,11 @@ class AppManagerActivity : BaseSettingsActivity() {
         setupRowClick()
     }
 
+    override fun onResume() {
+        super.onResume()
+        loadApps()
+    }
+
     private fun loadApps() {
         val pm = packageManager
         val flags = PackageManager.GET_META_DATA
@@ -30,7 +35,7 @@ class AppManagerActivity : BaseSettingsActivity() {
             Filter.USER   -> all.filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
             Filter.SYSTEM -> all.filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0 }
             Filter.ALL    -> all
-        }.sortedBy { pm.getApplicationLabel(it).toString().lowercase() }
+        }.sortedBy { runCatching { pm.getApplicationLabel(it).toString().lowercase() }.getOrDefault(it.packageName) }
 
         val items = mutableListOf<SettingsItem>()
 
@@ -48,7 +53,7 @@ class AppManagerActivity : BaseSettingsActivity() {
 
         items += SettingsItem.Header("Applications  (${filtered.size})")
         for (app in filtered) {
-            val label = pm.getApplicationLabel(app).toString()
+            val label = try { pm.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
             val sys = if ((app.flags and ApplicationInfo.FLAG_SYSTEM) != 0) "SYS" else "USR"
             items += SettingsItem.Row(label, sys, app)
         }

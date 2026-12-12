@@ -116,7 +116,7 @@ class AdbConnectionManager(ctx:Context){
         val id=sh.whoami()
         Log.d(TAG,"ready() gen=$gen whoami=$id")
         if(!id.contains("uid=")){c.close();return fail(gen,"adbd accepted the connection but the shell failed: $id")}
-        CapabilityRegistry.provision(sh,app.packageName)
+        // Broad privilege grants are opt-in; user triggers them via setup screens — not automatically on connect.
         synchronized(lock){
             if(gen!=generation||!c.isConnected){c.close();return}
             shell=sh

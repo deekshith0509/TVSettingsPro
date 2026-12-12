@@ -74,9 +74,20 @@ class DisplaySoundActivity : BaseSettingsActivity() {
             "vol_alarm"  -> adjustVolume(AudioManager.STREAM_ALARM)
             "vol_ring"   -> adjustVolume(AudioManager.STREAM_RING)
             "mute"       -> {
-                am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                    if (am.getStreamVolume(AudioManager.STREAM_MUSIC) > 0) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,
-                    AudioManager.FLAG_SHOW_UI)
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 23) {
+                        am.adjustStreamVolume(
+                            AudioManager.STREAM_MUSIC,
+                            if (am.getStreamVolume(AudioManager.STREAM_MUSIC) > 0) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,
+                            AudioManager.FLAG_SHOW_UI
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        am.setStreamMute(AudioManager.STREAM_MUSIC, am.getStreamVolume(AudioManager.STREAM_MUSIC) > 0)
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Audio operation failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
                 refreshList()
             }
         }
@@ -110,13 +121,20 @@ class DisplaySoundActivity : BaseSettingsActivity() {
     }
 
     private fun adjustVolume(stream: Int) {
-        val max = am.getStreamMaxVolume(stream)
-        val cur = am.getStreamVolume(stream)
+        val max = try { am.getStreamMaxVolume(stream) } catch (e: Exception) {
+            Toast.makeText(this, "Volume unavailable: ${e.message}", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val cur = try { am.getStreamVolume(stream) } catch (_: Exception) { 0 }
         val steps = (0..max).map { "$it" }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Volume (current: $cur / $max)")
             .setItems(steps) { _, i ->
-                am.setStreamVolume(stream, i, AudioManager.FLAG_SHOW_UI)
+                try {
+                    am.setStreamVolume(stream, i, AudioManager.FLAG_SHOW_UI)
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Volume change failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
                 refreshList()
             }.show()
     }

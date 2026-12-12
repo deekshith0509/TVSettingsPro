@@ -262,8 +262,12 @@ class FireTvUnlockActivity : BaseSettingsActivity() {
     private fun runBg(shell: AdbShell?, action: () -> Unit, successMsg: String) {
         if (shell == null) { noShell(); return }
         Thread({
-            try { action() } catch (_: Exception) {}
-            handler.post { Toast.makeText(this, successMsg, Toast.LENGTH_SHORT).show(); buildList() }
+            val error = try { action(); null } catch (e: Exception) { e.message }
+            handler.post {
+                if (error != null) Toast.makeText(this, "Failed: $error", Toast.LENGTH_LONG).show()
+                else Toast.makeText(this, successMsg, Toast.LENGTH_SHORT).show()
+                buildList()
+            }
         }, "ft-cmd").also { it.isDaemon = true; it.start() }
     }
 
@@ -282,7 +286,7 @@ class FireTvUnlockActivity : BaseSettingsActivity() {
         if (shell == null) { noShell(); return }
         AlertDialog.Builder(this)
             .setTitle("Disable ${entries.size} packages?")
-            .setMessage("All are verified safe and reversible. com.amazon.imp is excluded.\n\nThis will take ~30 seconds.")
+            .setMessage("Optional packages; review affected features before applying. com.amazon.imp is excluded.\n\nThis will take ~30 seconds.")
             .setPositiveButton("Disable All") { _, _ -> batchDisable(shell, entries) }
             .setNegativeButton("Cancel", null).show()
     }

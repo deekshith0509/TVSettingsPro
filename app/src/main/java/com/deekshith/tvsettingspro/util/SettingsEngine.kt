@@ -94,6 +94,18 @@ object SettingsEngine {
     fun putInt(ctx: Context, table: Table, key: String, value: Int): Boolean =
         put(ctx, table, key, value.toString())
 
+    /** Delete a key (write null). Needed to distinguish "absent" from "empty string" in restore. */
+    fun delete(ctx: Context, table: Table, key: String): Boolean {
+        val cr = ctx.contentResolver
+        return try {
+            when (table) {
+                Table.SYSTEM -> Settings.System.putString(cr, key, null)
+                Table.SECURE -> Settings.Secure.putString(cr, key, null)
+                Table.GLOBAL -> Settings.Global.putString(cr, key, null)
+            }
+        } catch (_: Exception) { false }
+    }
+
     /** True if we can actually write the Secure/Global tables (grant present). */
     fun canWriteSecure(ctx: Context): Boolean {
         return try {

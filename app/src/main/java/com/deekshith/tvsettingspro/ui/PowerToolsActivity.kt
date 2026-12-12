@@ -87,7 +87,12 @@ class PowerToolsActivity : BaseSettingsActivity() {
         label: String, table: SettingsEngine.Table, key: String, tag: String, onValue: String = "1"
     ): SettingsItem.Row {
         val cur = SettingsEngine.get(this, table, key)
-        val on = cur == onValue || (onValue == "1" && cur != null && cur != "0" && cur.toIntOrNull() ?: 0 > 0)
+        val on = when {
+            // stay_on_while_plugged_in is a bitmask; any non-zero value means "on" in some mode
+            onValue == "7" -> (cur?.toIntOrNull() ?: 0) != 0
+            onValue == "1" -> cur != null && cur != "0" && (cur.toIntOrNull() ?: 0) > 0
+            else -> cur == onValue
+        }
         return SettingsItem.Row(label, if (cur == null) "—" else if (on) "ON" else "OFF", ToggleSpec(table, key, tag, onValue))
     }
 

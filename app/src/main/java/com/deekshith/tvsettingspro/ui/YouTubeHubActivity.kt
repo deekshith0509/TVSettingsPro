@@ -139,7 +139,8 @@ class YouTubeHubActivity : BaseSettingsActivity() {
 
     private fun launchPkg(pkg: String?) {
         if (pkg == null) return
-        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        val intent = packageManager.getLeanbackLaunchIntentForPackage(pkg)
+            ?: packageManager.getLaunchIntentForPackage(pkg)
         if (intent != null) startActivity(intent)
         else Toast.makeText(this, "Cannot launch $pkg", Toast.LENGTH_SHORT).show()
     }
@@ -154,6 +155,7 @@ class YouTubeHubActivity : BaseSettingsActivity() {
         val pkg = installedSmartTube() ?: return
         launchPkg(pkg)
         handler.postDelayed({
+            if (isFinishing) return@postDelayed
             android.app.AlertDialog.Builder(this)
                 .setTitle("Sign in to YouTube")
                 .setMessage(
@@ -262,9 +264,21 @@ class YouTubeHubActivity : BaseSettingsActivity() {
                 conn.disconnect()
                 url = URL(loc); redirects++; continue
             }
+            if (code !in 200..299) {
+                conn.disconnect()
+                throw IllegalStateException("HTTP $code from $url")
+            }
+            var written = 0L
+            val maxBytes = 150L * 1024 * 1024 // 150 MB hard limit
             conn.inputStream.use { input ->
                 FileOutputStream(out).use { fos ->
-                    BufferedInputStream(input).copyTo(fos, 64 * 1024)
+                    val buf = ByteArray(64 * 1024)
+                    var n: Int
+                    while (input.read(buf).also { n = it } != -1) {
+                        written += n
+                        if (written > maxBytes) throw IllegalStateException("Download exceeded size limit")
+                        fos.write(buf, 0, n)
+                    }
                 }
             }
             conn.disconnect()

@@ -12,6 +12,7 @@ class DeveloperToolsActivity : BaseSettingsActivity() {
 
     private val handler = Handler()
     private var findings: List<AppScanner.Finding> = emptyList()
+    private var scanError: String? = null
 
     override fun screenTitle() = "Developer Tools"
 
@@ -41,12 +42,16 @@ class DeveloperToolsActivity : BaseSettingsActivity() {
         // Dynamic security scan - results computed live from installed packages
         items += SettingsItem.Header("Security Scan  (${findings.size} flagged)")
         items += SettingsItem.Row("Re-scan installed apps", "tap", "rescan")
-        if (findings.isEmpty()) {
-            items += SettingsItem.Row("No suspicious apps found", "clean", null)
-        } else {
-            findings.forEach { f ->
-                val tag = if ((f.severity == AppScanner.Severity.HIGH)) "⚠" else "•"
-                items += SettingsItem.Row("$tag ${f.label}", f.severity.name, f)
+        when {
+            scanError != null ->
+                items += SettingsItem.Row("Scan error: $scanError", "re-scan to retry", null)
+            findings.isEmpty() ->
+                items += SettingsItem.Row("No suspicious apps found", "heuristic review only — not a guarantee", null)
+            else -> {
+                findings.forEach { f ->
+                    val tag = if ((f.severity == AppScanner.Severity.HIGH)) "⚠" else "•"
+                    items += SettingsItem.Row("$tag ${f.label}", f.severity.name, f)
+                }
             }
         }
 
@@ -60,11 +65,17 @@ class DeveloperToolsActivity : BaseSettingsActivity() {
     }
 
     private fun rescan() {
+        scanError = null
         setToolbarInfo("Scanning…")
         Thread {
-            val result = try { AppScanner.scan(this) } catch (_: Exception) { emptyList() }
+            val (result, error) = try {
+                AppScanner.scan(this) to null
+            } catch (e: Exception) {
+                emptyList<AppScanner.Finding>() to e.message
+            }
             handler.post {
                 findings = result
+                scanError = error
                 buildList()
             }
         }.also { it.isDaemon = true }.start()
@@ -72,6 +83,23 @@ class DeveloperToolsActivity : BaseSettingsActivity() {
 
     override fun onRowSelected(item: SettingsItem.Row, position: Int) {
         when (val tag = item.tag) {
+            "copy_fp" -> {
+                val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("fingerprint", android.os.Build.FINGERPRINT))
+                Toast.makeText(this, "Fingerprint copied", Toast.LENGTH_SHORT).show()
+            }
+            "copy_aid" -> {
+                val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("android_id", getAndroidId()))
+                Toast.makeText(this, "Android ID copied", Toast.LENGTH_SHORT).show()
+            }
+            "adb_status" -> {
+                val mgr = com.deekshith.tvsettingspro.adb.AdbApp.mgr(this)
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("ADB Status")
+                    .setMessage("State: ${mgr.state.name}\n${mgr.detail}")
+                    .setPositiveButton("OK", null).show()
+            }
             "logcat_50"    -> showLogcat("logcat -t 50")
             "logcat_vpn"   -> showLogcat("logcat -d -t 100 AdBlockVpn:I VpnControl:I *:S")
             "logcat_clear" -> { Runtime.getRuntime().exec("logcat -c"); Toast.makeText(this,"Cleared",Toast.LENGTH_SHORT).show() }
@@ -89,8 +117,12 @@ class DeveloperToolsActivity : BaseSettingsActivity() {
         val msg = buildString {
             append("Package: ${f.packageName}\n")
             append("Type: $kind\n")
-            append("Severity: ${f.severity}\n\n")
-            append("Why flagged:\n")
+            append("Severity: ${f.severity}\n")
+            append("Confidence: ${f.confidence}\n")
+            if (f.confidence == AppScanner.Confidence.HEURISTIC) {
+                append("Note: Review suggested — heuristic match, not a malware verdict.\n")
+            }
+            append("\nWhy flagged:\n")
             f.reasons.forEach { append("  • $it\n") }
         }
         AlertDialog.Builder(this)

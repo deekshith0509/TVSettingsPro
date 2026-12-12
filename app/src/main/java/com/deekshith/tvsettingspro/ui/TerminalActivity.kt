@@ -132,20 +132,46 @@ class TerminalActivity : Activity() {
         tvOutput.text = sb
     }
 
+    private val MAX_CMD_OUTPUT = 50_000
+    private val MAX_BUFFER = 100_000
+
     private fun runCmd(cmd: String) {
         sb.append("\n\$ $cmd\n")
         tvOutput.text = sb
         Thread {
             val result = try {
-                val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", "$cmd 2>&1"))
-                val out = BufferedReader(InputStreamReader(p.inputStream)).readText()
-                val err = BufferedReader(InputStreamReader(p.errorStream)).readText()
-                (if (out.isNotBlank()) out.trim() else "") +
-                (if (err.isNotBlank()) "\n[stderr] ${err.trim()}" else "")
+                val p = ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start()
+                val outputBuilder = StringBuilder()
+                var truncated = false
+                try {
+                    p.inputStream.bufferedReader().use { reader ->
+                        var line: String?
+                        while (reader.readLine().also { line = it } != null) {
+                            if (outputBuilder.length < MAX_CMD_OUTPUT) {
+                                outputBuilder.append(line).append('\n')
+                            } else {
+                                truncated = true
+                                break
+                            }
+                        }
+                    }
+                } finally {
+                    runCatching { p.inputStream.close() }
+                }
+                val finished = p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
+                if (!finished) p.destroyForcibly()
+                runCatching { p.destroy() }
+                if (!finished) outputBuilder.append("\n[timed out after 10s]")
+                if (truncated) outputBuilder.append("\n[output truncated at $MAX_CMD_OUTPUT chars]")
+                outputBuilder.toString().trimEnd()
             } catch (e: Exception) { "ERROR: ${e.message}" }
             handler.post {
                 sb.append(result)
                 sb.append("\n\$ ")
+                if (sb.length > MAX_BUFFER) {
+                    sb.delete(0, sb.length - MAX_BUFFER + 20_000)
+                    sb.insert(0, "[earlier output trimmed]\n")
+                }
                 tvOutput.text = sb
                 scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
             }
