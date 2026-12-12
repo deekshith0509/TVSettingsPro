@@ -53,7 +53,9 @@ class AdbConnectionManager(ctx:Context){
     private fun run(gen:Int,approvalTimeoutMs:Long){
         if(adbOff()){
             if(!SettingsEngine.canWriteSecure(app))return fail(gen,HELP)
-            SettingsEngine.put(app,SettingsEngine.Table.GLOBAL,"adb_enabled","1")
+            if (!SettingsEngine.put(app,SettingsEngine.Table.GLOBAL,"adb_enabled","1")) {
+                return fail(gen,"ADB debugging appears disabled, but the app could not enable it. Enable ADB debugging manually in Fire TV Developer Options, then retry.")
+            }
             Thread.sleep(2_000)
         }
         var error:Exception?=null

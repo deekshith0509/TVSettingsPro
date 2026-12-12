@@ -68,7 +68,7 @@ object AdbProtocol {
         val arg0    = buf.int
         val arg1    = buf.int
         val dataLen = buf.int
-        buf.int                      // skip crc32
+        val checksum = buf.int
         val magic   = buf.int
         // Validate ADB framing: magic must be bitwise-NOT of command.
         // If this fails, another service (DroidServe, ADB proxy) is on port 5555.
@@ -82,6 +82,15 @@ object AdbProtocol {
             throw java.io.IOException("ADB protocol: invalid dataLen=$dataLen — not an ADB service on port 5555.")
         }
         val data = if (dataLen > 0) ByteArray(dataLen).also { inp.readFully(it) } else ByteArray(0)
+        // The ADB header checksum is the unsigned additive sum of the payload,
+        // not CRC32. Validate it before dispatching untrusted socket data.
+        val actualChecksum = checksum(data)
+        if (checksum != actualChecksum) {
+            throw java.io.IOException(
+                "ADB protocol checksum mismatch (expected 0x${"%08X".format(checksum)}, " +
+                    "calculated 0x${"%08X".format(actualChecksum)})."
+            )
+        }
         return Message(cmd, arg0, arg1, data)
     }
 
