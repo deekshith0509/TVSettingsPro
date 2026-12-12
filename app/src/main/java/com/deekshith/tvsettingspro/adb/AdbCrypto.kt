@@ -1,5 +1,6 @@
 package com.deekshith.tvsettingspro.adb
 
+import android.util.Log
 import android.util.Base64
 import java.io.File
 import java.math.BigInteger
@@ -15,24 +16,32 @@ import java.security.spec.X509EncodedKeySpec
 object AdbCrypto {
     private const val KEY_BITS  = 2048
     private const val KEY_WORDS = KEY_BITS / 32   // 64
+    private const val TAG = "AdbCrypto"
 
     data class KeyPair(val privateKey: PrivateKey, val publicKey: RSAPublicKey)
 
     fun loadOrGenerate(filesDir: File): KeyPair {
+        Log.d(TAG,"loadOrGenerate() filesDir=$filesDir")
         val privFile = File(filesDir, "adbkey")
         val pubFile  = File(filesDir, "adbkey.pub")
         // Validate both files present and form a consistent pair before trusting them
         if (privFile.exists() && pubFile.exists()) {
+            Log.d(TAG,"loadOrGenerate() existing key files found")
             runCatching {
                 val kf   = KeyFactory.getInstance("RSA")
                 val priv = kf.generatePrivate(PKCS8EncodedKeySpec(privFile.readBytes()))
                 val pub  = kf.generatePublic(X509EncodedKeySpec(pubFile.readBytes())) as RSAPublicKey
                 // Quick consistency check: sign a known token and verify — catches mismatched pairs
-                if((priv as java.security.interfaces.RSAKey).modulus==pub.modulus)return KeyPair(priv,pub)
+                if((priv as java.security.interfaces.RSAKey).modulus==pub.modulus){
+                    Log.d(TAG,"loadOrGenerate() existing key pair valid")
+                    return KeyPair(priv,pub)
+                }
+                Log.d(TAG,"loadOrGenerate() existing key pair inconsistent")
             }
             // Inconsistent pair — delete and regenerate
             privFile.delete(); pubFile.delete()
         }
+        Log.d(TAG,"loadOrGenerate() generating new RSA key pair")
         val kg = KeyPairGenerator.getInstance("RSA").apply { initialize(KEY_BITS) }
         val kp = kg.generateKeyPair()
         // Write to temp files first, then rename atomically to avoid partial-write mismatch
@@ -42,6 +51,7 @@ object AdbCrypto {
         pubTmp.writeBytes(kp.public.encoded)
         privTmp.renameTo(privFile)
         pubTmp.renameTo(pubFile)
+        Log.d(TAG,"loadOrGenerate() new key pair written")
         return KeyPair(kp.private, kp.public as RSAPublicKey)
     }
 

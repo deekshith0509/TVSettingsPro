@@ -1,5 +1,6 @@
 package com.deekshith.tvsettingspro.adb
 
+import android.util.Log
 import java.io.*
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -7,6 +8,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+
+private const val TAG = "AdbConnection"
 
 class AdbConnection(private val host:String="127.0.0.1",private val port:Int=5555):Closeable{
     private class Stream{
@@ -26,24 +29,48 @@ class AdbConnection(private val host:String="127.0.0.1",private val port:Int=555
 
     fun connect(filesDir:File,approvalTimeoutMs:Long=60_000,onAuthPending:()->Unit={}):Boolean{
         val keys=AdbCrypto.loadOrGenerate(filesDir)
+        Log.d(TAG,"connect() socket.connect to $host:$port")
         socket.connect(InetSocketAddress(host,port),3_000)
+        Log.d(TAG,"connect() socket connected")
         socket.soTimeout=10_000
         socket.tcpNoDelay=true
         inp=DataInputStream(BufferedInputStream(socket.getInputStream()))
         out=socket.getOutputStream()
         send(AdbProtocol.makeCnxn())
+        Log.d(TAG,"connect() CNXN sent")
         var signed=false
         var offered=false
         while(true){
             val m=AdbProtocol.readMessage(inp)
+            Log.d(TAG,"connect() read message cmd=0x${"%08X".format(m.command)} arg0=${m.arg0}")
             when(m.command){
                 AdbProtocol.CMD_AUTH->if(m.arg0==AdbProtocol.AUTH_TOKEN)when{
-                    !signed->{signed=true;send(AdbProtocol.makeAuthSig(AdbCrypto.signToken(m.data,keys.privateKey)))}
-                    !offered->{offered=true;socket.soTimeout=approvalTimeoutMs.toInt();send(AdbProtocol.makeAuthPub(AdbCrypto.encodePublicKey(keys.publicKey)));onAuthPending()}
-                    else->return false
+                    !signed->{
+                        Log.d(TAG,"connect() AUTH_TOKEN, sending AUTH_SIGNATURE")
+                        signed=true
+                        send(AdbProtocol.makeAuthSig(AdbCrypto.signToken(m.data,keys.privateKey)))
+                    }
+                    !offered->{
+                        Log.d(TAG,"connect() AUTH_TOKEN again, sending AUTH_RSAPUBKEY + onAuthPending()")
+                        offered=true
+                        socket.soTimeout=approvalTimeoutMs.toInt()
+                        send(AdbProtocol.makeAuthPub(AdbCrypto.encodePublicKey(keys.publicKey)))
+                        onAuthPending()
+                    }
+                    else->{
+                        Log.d(TAG,"connect() AUTH_TOKEN rejected, returning false")
+                        return false
+                    }
                 }
-                AdbProtocol.CMD_CNXN->{socket.soTimeout=0;socket.keepAlive=true;startReadLoop();return true}
+                AdbProtocol.CMD_CNXN->{
+                    Log.d(TAG,"connect() CMD_CNXN received, connected!")
+                    socket.soTimeout=0
+                    socket.keepAlive=true
+                    startReadLoop()
+                    return true
+                }
                 AdbProtocol.CMD_STLS->throw IOException("Port $port requires TLS pairing, which this app does not support")
+                else->Log.d(TAG,"connect() unexpected command 0x${"%08X".format(m.command)}")
             }
         }
     }
@@ -51,7 +78,8 @@ class AdbConnection(private val host:String="127.0.0.1",private val port:Int=555
     private fun send(m:AdbProtocol.Message)=synchronized(this){AdbProtocol.writeMessage(out,m)}
 
     fun exec(cmd:String,timeoutMs:Long=15_000):String{
-        if(!isConnected)return "Error: ADB disconnected"
+        if(!isConnected){Log.d(TAG,"exec($cmd) not connected");return "Error: ADB disconnected"}
+        Log.d(TAG,"exec($cmd)")
         val id=nextId.getAndIncrement()
         val s=Stream()
         streams[id]=s
@@ -61,7 +89,10 @@ class AdbConnection(private val host:String="127.0.0.1",private val port:Int=555
             if(!finished&&s.remoteId!=0)send(AdbProtocol.makeClose(id,s.remoteId))
             val text=synchronized(s.buf){s.buf.toString("UTF-8")}.trimEnd()
             when{s.broken->"Error: ADB connection lost\n$text".trimEnd();!finished->"Error: timed out\n$text".trimEnd();else->text}
-        }catch(e:Exception){close();onDisconnect?.invoke();"Error: ${e.message}"}
+        }catch(e:Exception){
+            Log.d(TAG,"exec($cmd) exception: ${e::class.simpleName} ${e.message}")
+            close();onDisconnect?.invoke();"Error: ${e.message}"
+        }
         finally{streams.remove(id)}
     }
 
@@ -70,6 +101,7 @@ class AdbConnection(private val host:String="127.0.0.1",private val port:Int=555
         Thread({
             try{while(alive)dispatch(AdbProtocol.readMessage(inp))}catch(_:Exception){}
             val unexpected=alive
+            Log.d(TAG,"readLoop exited unexpected=$unexpected")
             close()
             if(unexpected)onDisconnect?.invoke()
         },"adb-read").apply{isDaemon=true}.start()
@@ -85,6 +117,7 @@ class AdbConnection(private val host:String="127.0.0.1",private val port:Int=555
     }
 
     override fun close(){
+        Log.d(TAG,"close()")
         alive=false
         runCatching{socket.close()}
         streams.values.forEach{it.broken=true;it.done.countDown()}

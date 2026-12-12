@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -16,6 +17,8 @@ import com.deekshith.tvsettingspro.adb.AdbApp
 import com.deekshith.tvsettingspro.adb.AdbConnectionManager
 import com.deekshith.tvsettingspro.adb.CapabilityRegistry
 import com.deekshith.tvsettingspro.util.NetworkUtils
+
+private const val TAG = "AdbSetupWizard"
 
 /**
  * Guided one-time setup wizard: detects ADB state, enables it, connects, grants permissions.
@@ -46,8 +49,10 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
 
         // If already connected just show status
         if (mgr.state == AdbConnectionManager.State.CONNECTED) {
+            Log.d(TAG,"onCreate: already connected — ${mgr.detail}")
             onStateChanged(AdbConnectionManager.State.CONNECTED, mgr.detail)
         } else {
+            Log.d(TAG,"onCreate: state=${mgr.state} detail=${mgr.detail}")
             onStateChanged(mgr.state, mgr.detail)
             mgr.connect()
         }
@@ -56,6 +61,7 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
     // ── State callbacks ───────────────────────────────────────────────────────
 
     override fun onStateChanged(state: AdbConnectionManager.State, detail: String) {
+        Log.d(TAG,"onStateChanged: $state detail=$detail")
         tvDetail.text = detail
         progress.visibility = View.VISIBLE
         btnPrimary.visibility = View.GONE
@@ -69,6 +75,7 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
                 progress.visibility = View.GONE
                 showButton(btnPrimary, "Connect", 0xFF1565C0.toInt()) { AdbApp.mgr(this).connect() }
                 showButton(btnSecondary, "Developer Options", 0xFF37474F.toInt()) { openDevOpts() }
+                requestInitialFocus()
             }
             AdbConnectionManager.State.CONNECTING -> {
                 tvStatus.text = "Connecting…"
@@ -80,6 +87,7 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
                 tvTitle.text = "Approve on TV screen"
                 progress.isIndeterminate = true
                 showButton(btnSecondary, "Cancel", 0xFF4E342E.toInt()) { AdbApp.mgr(this).disconnect() }
+                requestInitialFocus()
             }
             AdbConnectionManager.State.CONNECTED -> {
                 tvTitle.text = "ADB Connected"
@@ -90,6 +98,7 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
                     startActivity(Intent(this, AdbConsoleActivity::class.java))
                 }
                 showButton(btnSecondary, "Done", 0xFF37474F.toInt()) { finish() }
+                requestInitialFocus()
                 runPostSetup()
             }
             AdbConnectionManager.State.ERROR -> {
@@ -97,8 +106,11 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
                 tvStatus.text = "Setup needed"
                 setStatusColor(0xFFF44336.toInt())
                 progress.visibility = View.GONE
+                val msg = if (detail.isNotBlank()) detail else "Unknown error — tap Retry"
+                tvDetail.text = msg
                 showButton(btnPrimary, "Open Developer Options", 0xFF1565C0.toInt()) { openDevOpts() }
                 showButton(btnSecondary, "Retry", 0xFF37474F.toInt()) { AdbApp.mgr(this).retry() }
+                requestInitialFocus()
             }
         }
     }
@@ -138,20 +150,28 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
         btn.setBackgroundColor(bg)
         btn.visibility = View.VISIBLE
         btn.setOnClickListener { action() }
-        btn.requestFocus()
+    }
+
+    /** Ensure at least one visible button has focus so DPAD_CENTER/ENTER works on the remote. */
+    private fun requestInitialFocus() {
+        val visible = listOf(btnPrimary, btnSecondary).filter { it.visibility == View.VISIBLE }
+        if (visible.isNotEmpty() && visible.none { it.isFocused }) {
+            visible.first().requestFocus()
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) { finish(); return true }
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-            listOf(btnPrimary, btnSecondary).firstOrNull { it.isFocused && it.visibility == View.VISIBLE }
-                ?.performClick()
+            val focused = listOf(btnPrimary, btnSecondary).firstOrNull { it.isFocused && it.visibility == View.VISIBLE }
+            focused?.performClick()
             return true
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
             val buttons = listOf(btnPrimary, btnSecondary).filter { it.visibility == View.VISIBLE }
             val cur = buttons.indexOfFirst { it.isFocused }
             if (cur >= 0) buttons[(cur + 1) % buttons.size].requestFocus()
+            else if (buttons.isNotEmpty()) buttons.first().requestFocus()
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -160,7 +180,9 @@ class AdbSetupWizardActivity : Activity(), AdbConnectionManager.Listener {
     override fun onResume() {
         super.onResume()
         val mgr = AdbApp.mgr(this)
-        if (mgr.state == AdbConnectionManager.State.ERROR) mgr.connect()
+        // Do NOT auto-retry here — let the user tap Retry to avoid a tight reconnect loop.
+        // Just refresh the UI to reflect current state.
+        onStateChanged(mgr.state, mgr.detail)
     }
 
     override fun onDestroy() {
